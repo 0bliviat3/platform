@@ -1,0 +1,54 @@
+{
+  "_meta": {
+    "description": "platform-logs 저장 방식. 바꾸면 다음에 새로 만드는 인덱스부터 적용된다. (platformctl elk up 다음에 platformctl elk rollover)"
+  },
+  "index_patterns": ["platform-logs*"],
+  "data_stream": {},
+  "priority": 500,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "index.lifecycle.name": "platform-logs"
+    },
+    "mappings": {
+      "properties": {
+        "@timestamp": { "type": "date" },
+        "message": { "type": "text" },
+        "stream": { "type": "keyword" },
+        "service": {
+          "properties": {
+            "name": { "type": "keyword" },
+            "type": { "type": "keyword" }
+          }
+        },
+        "log": {
+          "properties": {
+            "level": { "type": "keyword" },
+            "logger": { "type": "keyword" }
+          }
+        },
+        "requestId": { "type": "keyword" },
+        "userId": { "type": "keyword" },
+        "method": { "type": "keyword" },
+        "path": { "type": "keyword" },
+        "status": { "type": "integer", "ignore_malformed": true },
+        "elapsedMs": { "type": "long", "ignore_malformed": true },
+        "dbCount": { "type": "integer", "ignore_malformed": true },
+        "dbMs": { "type": "long", "ignore_malformed": true },
+        "dbCalls": { "type": "keyword" },
+        "mapper": { "type": "keyword" },
+        "params": { "type": "flattened" },
+        "rows": { "type": "integer", "ignore_malformed": true },
+        "success": { "type": "boolean" },
+        "clientIp": { "type": "ip", "ignore_malformed": true },
+        "domain": { "type": "keyword" },
+        "bytes": { "type": "long", "ignore_malformed": true },
+        "requestSec": { "type": "float", "ignore_malformed": true },
+        "upstreamSec": { "type": "float", "ignore_malformed": true },
+        "upstream": { "type": "keyword" },
+        "userAgent": { "type": "keyword", "ignore_above": 512 }
+      }
+    }
+  }
+}

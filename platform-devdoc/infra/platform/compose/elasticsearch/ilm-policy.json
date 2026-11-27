@@ -1,0 +1,23 @@
+{
+  "policy": {
+    "_meta": {
+      "description": "platform-logs 보관 기간. 하루마다(또는 10GB 마다) 새 인덱스를 만들고, 30일이 지난 인덱스는 지운다. 기간을 바꾸면 platformctl elk up 으로 반영한다."
+    },
+    "phases": {
+      "hot": {
+        "actions": {
+          "rollover": {
+            "max_age": "1d",
+            "max_primary_shard_size": "10gb"
+          }
+        }
+      },
+      "delete": {
+        "min_age": "30d",
+        "actions": {
+          "delete": {}
+        }
+      }
+    }
+  }
+}

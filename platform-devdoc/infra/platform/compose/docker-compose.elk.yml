@@ -1,0 +1,117 @@
+# 로그 검색(ELK): Elasticsearch(저장·검색), Kibana(화면), Filebeat(수집).
+# 서비스(docker-compose.yml)와 따로 올리고 내린다. 보통은 platformctl elk <명령> 으로 실행한다.
+#
+# 접속: 브라우저 -> 서버:10500/kibana/ -> platform-nginx -> platform-kibana:5601 -> platform-elasticsearch:9200
+# 5601, 9200 은 서버의 포트를 열지 않는다. 컨테이너끼리 platform-net 안에서만 통신한다.
+# platform-net 은 docker-compose.yml 이 만든 네트워크를 같이 쓴다. 그래서 "platformctl up" 이 먼저 되어 있어야 한다.
+# 비밀번호와 키는 서버의 ${PLATFORM_HOME}/config/elk.env 에 있다. (항목은 elk.env.example, git 에 넣지 않음)
+#
+# 메모리: 세 개 합쳐 약 3.5GB 가 상한이다. 서버 메모리가 작으면 ES 힙(ES_JAVA_OPTS)과 mem_limit 을 함께 줄인다.
+
+name: platform-elk
+
+# Docker 로그 크기 제한 (docker-compose.yml 의 x-logging 과 같은 값. 파일이 달라서 여기에도 둔다)
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "5"
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.7
+    container_name: platform-elasticsearch
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 2g                          # 컨테이너 전체의 상한 (힙 + 그 밖의 메모리)
+    environment:
+      TZ: Asia/Seoul
+      ES_JAVA_OPTS: -Xms1g -Xmx1g          # 힙 크기. 늘리려면 mem_limit 도 함께 늘린다
+      cluster.name: platform-logs
+      discovery.type: single-node          # 서버 한 대로 운영한다
+      xpack.security.enabled: "true"       # 로그인 사용
+      xpack.security.http.ssl.enabled: "false"       # 컨테이너끼리의 통신에는 TLS 를 쓰지 않는다 (밖으로 포트를 열지 않음)
+      xpack.security.transport.ssl.enabled: "false"  # 노드가 하나라 노드끼리의 통신이 없다
+      xpack.ml.enabled: "false"            # 머신러닝 기능은 쓰지 않는다 (메모리 절약)
+      ingest.geoip.downloader.enabled: "false"       # IP 위치 정보는 아직 쓰지 않는다 (쓰게 되면 켠다: docs/logging.md)
+      # elastic(최고 관리자) 비밀번호. 데이터가 없는 "처음 만들 때" 적용된다. 이후 환경 파일을 바꿔도 안 바뀐다.
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?ELASTIC_PASSWORD is required}
+      # Kibana 가 접속할 때 쓰는 계정(kibana_system)의 비밀번호. elkctl.sh up 이 이 값으로 설정한다.
+      KIBANA_SYSTEM_PASSWORD: ${KIBANA_SYSTEM_PASSWORD:?KIBANA_SYSTEM_PASSWORD is required}
+      # Filebeat 전송 계정(platform_filebeat)의 비밀번호. elkctl.sh up 이 이 값으로 계정을 만든다.
+      # (이 항목이 없다는 오류가 나면 "platformctl elk init" 을 실행한다)
+      FILEBEAT_WRITER_PASSWORD: ${FILEBEAT_WRITER_PASSWORD:?FILEBEAT_WRITER_PASSWORD is required}
+    volumes:
+      - ${PLATFORM_DATA:?}/elasticsearch:/usr/share/elasticsearch/data   # 로그 데이터는 컨테이너 밖에 둔다
+    networks:
+      - platform-net
+    healthcheck:
+      # $$ 는 컨테이너 안에서 환경 변수를 읽는다는 뜻이다
+      test: ["CMD-SHELL", "curl -sf -u \"elastic:$$ELASTIC_PASSWORD\" http://localhost:9200/_cluster/health > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.5.7
+    container_name: platform-kibana
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 1536m
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Seoul
+      NODE_OPTIONS: --max-old-space-size=1024
+      SERVER_BASEPATH: /kibana             # Nginx 의 /kibana 경로 아래에서 동작한다
+      SERVER_REWRITEBASEPATH: "true"       # 요청 경로의 /kibana 를 Kibana 가 직접 처리한다
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${KIBANA_SYSTEM_PASSWORD}
+      # 로그인 세션과 저장 객체를 암호화하는 키 (32자 이상). 값이 바뀌면 다시 로그인해야 한다.
+      XPACK_SECURITY_ENCRYPTIONKEY: ${KIBANA_SECURITY_KEY:?KIBANA_SECURITY_KEY is required}
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: ${KIBANA_SAVEDOBJECTS_KEY:?KIBANA_SAVEDOBJECTS_KEY is required}
+      # 사용 통계 전송과 새 소식 불러오기를 끈다
+      TELEMETRY_OPTIN: "false"
+      TELEMETRY_ALLOWCHANGINGOPTINSTATUS: "false"
+      NEWSFEED_ENABLED: "false"
+    networks:
+      - platform-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:5601/kibana/api/status > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:9.5.7
+    container_name: platform-filebeat
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 256m
+    # Docker 로그 파일은 root 만 읽을 수 있어서 root 로 실행한다.
+    user: root
+    # --strict.perms=false : 설정 파일이 git 저장소의 파일(소유자가 root 아님)이라 소유자 검사를 끈다
+    command: ["filebeat", "-e", "--strict.perms=false"]
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Seoul
+      FILEBEAT_WRITER_PASSWORD: ${FILEBEAT_WRITER_PASSWORD}
+    volumes:
+      - ./filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      # 주의: 이 폴더에는 로그뿐 아니라 각 컨테이너의 설정(환경 변수의 비밀번호 포함)도 있다.
+      # 읽기 전용(:ro)이라 바꿀 수는 없지만 읽을 수는 있으므로, 이 컨테이너는 포트를 열지 않고 로그 파일만 읽도록 설정한다.
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - ${PLATFORM_DATA:?}/filebeat:/usr/share/filebeat/data   # 어디까지 읽었는지 기록. 지우면 남은 로그를 처음부터 다시 보낸다
+    networks:
+      - platform-net
+
+networks:
+  platform-net:
+    name: platform-net
+    external: true                         # docker-compose.yml 이 만든 네트워크를 쓴다

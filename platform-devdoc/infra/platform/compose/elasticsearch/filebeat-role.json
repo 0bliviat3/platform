@@ -1,0 +1,10 @@
+{
+  "description": "Filebeat 전송 계정의 권한. platform-logs 에 로그를 넣기만 한다. (읽기, 삭제, 설정 변경 불가)",
+  "cluster": ["monitor", "read_ilm", "read_pipeline"],
+  "indices": [
+    {
+      "names": ["platform-logs*"],
+      "privileges": ["create_doc", "auto_configure", "view_index_metadata"]
+    }
+  ]
+}

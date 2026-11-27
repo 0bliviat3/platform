@@ -6,7 +6,8 @@
 ```
 platform/
  ├ my-platform/       백엔드: Spring Boot 멀티 모듈 (Java 21)     → my-platform/README.md
- └ my-platform-web/   프론트: Next.js 앱 모음 (npm workspaces)     → my-platform-web/README.md
+ ├ my-platform-web/   프론트: Next.js 앱 모음 (npm workspaces)     → my-platform-web/README.md
+ └ platform-devdoc/   서버·배포·운영: Docker, Nginx, blue/green, ELK → platform-devdoc/README.md
 ```
 
 ## 전체 흐름
@@ -19,7 +20,7 @@ platform/
 - 서비스 하나 = 백엔드 모듈 하나(`platform-<이름>`) + 화면 앱 하나(`apps/<이름>`). 서비스끼리는 서로 호출하지 않습니다.
 - 브라우저는 항상 같은 도메인의 `/api` 로 호출합니다. 로컬에서는 nginx 대신 Next 개발 서버가 `/api` 를 백엔드로 넘깁니다.
 - 공통 기능은 백엔드 `platform-core`, `platform-common` 과 프론트 `packages/api`, `packages/ui` 에 있습니다.
-- 인증(SSO)과 배포(nginx, Docker, CI)는 이 틀에 아직 없습니다.
+- 서버 구성과 배포(Docker, nginx, blue/green 무중단 배포, ELK 로그 검색)는 `platform-devdoc` 에 있습니다. 인증(SSO)과 CI 는 아직 없습니다.
 
 ## 연습 한 바퀴
 
@@ -40,6 +41,9 @@ npm run dev:memo                                                   #    http://l
 #    4. 개발자 도구 Network 탭에서 /api 요청과 응답 확인
 git add -A && git commit -m "feat: 메모 기능"                      # 5. 기록 남기기
 git push -u origin round-01
+
+cd ../platform-devdoc/infra/platform                               # 6. (선택) 서버에 올리기
+tools/new-service.sh memo --api-port 10510                         #    서버 등록 -> README 의 순서대로 배포
 ```
 
 `main` 은 항상 기준 틀(`baseline`)로 두고, 연습은 바퀴마다 브랜치로 합니다.

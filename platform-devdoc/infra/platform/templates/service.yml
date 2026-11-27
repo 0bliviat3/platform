@@ -1,0 +1,77 @@
+# __NAME__ 서비스의 컨테이너 (API, 웹 각각 blue/green). tools/new-service.sh 가 이 틀로 만든 파일이다.
+#
+# - profiles 가 있어서 platformctl up 으로는 뜨지 않는다. 배포 스크립트가 이름을 지정해 띄운다.
+# - 이미지는 서버에서 배포 스크립트가 만든다. (platform-__NAME__-api:<색>) 그래서 내려받지 않는다(pull_policy: never).
+# - 비밀 값(DB 접속 정보 등)은 서버의 ${PLATFORM_HOME}/config/services/__NAME__.env 에 있다. (platformctl db __NAME__ 이 만듦)
+# - 포트는 라벨(platform_port)로도 적어 둔다. 배포 스크립트가 이 값으로 건강 확인 주소를 만든다.
+#
+# 로그 설정과 라벨은 컨테이너를 "새로 만들 때" 적용된다. (배포할 때마다 새로 만들어지므로 다음 배포부터 반영)
+
+services:
+  __NAME__-api-blue: &api
+    image: platform-__NAME__-api:blue
+    container_name: platform-__NAME__-api-blue
+    profiles: ["__NAME__"]
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 768m                       # 컨테이너 전체 상한 (힙 + 그 밖의 메모리)
+    # 앱의 graceful shutdown(application.yml 의 timeout-per-shutdown-phase: 20s)보다 길게 준다.
+    # 짧으면 처리 중이던 요청이 강제로 끊긴다. (Docker 기본값은 10초)
+    stop_grace_period: 30s
+    env_file:
+      - path: ${PLATFORM_HOME:?}/config/services/__NAME__.env
+        required: false                   # 없으면 배포 스크립트가 먼저 막는다
+    environment:
+      TZ: Asia/Seoul
+      SPRING_PROFILES_ACTIVE: server      # local 이 아니면 된다. (application-local.yml 의 가짜 값을 쓰지 않게)
+      SERVER_PORT: "__API_PORT__"         # application.yml 의 server.port 와 같은 값
+      JAVA_TOOL_OPTIONS: -Xms128m -Xmx384m
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs   # 로그를 JSON 한 줄로 (ELK 가 항목으로 저장)
+    labels:
+      platform_service: __NAME__
+      platform_kind: api
+      platform_port: "__API_PORT__"
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+        labels: "platform_service,platform_kind"
+    networks:
+      - platform-net
+
+  __NAME__-api-green:
+    <<: *api
+    image: platform-__NAME__-api:green
+    container_name: platform-__NAME__-api-green
+
+  __NAME__-web-blue: &web
+    image: platform-__NAME__-web:blue
+    container_name: platform-__NAME__-web-blue
+    profiles: ["__NAME__"]
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 384m
+    stop_grace_period: 15s
+    environment:
+      TZ: Asia/Seoul
+      NODE_ENV: production
+      PORT: "__WEB_PORT__"
+      HOSTNAME: 0.0.0.0                   # 컨테이너 밖(Nginx)에서 접속할 수 있게
+    labels:
+      platform_service: __NAME__
+      platform_kind: web
+      platform_port: "__WEB_PORT__"
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+        labels: "platform_service,platform_kind"
+    networks:
+      - platform-net
+
+  __NAME__-web-green:
+    <<: *web
+    image: platform-__NAME__-web:green
+    container_name: platform-__NAME__-web-green

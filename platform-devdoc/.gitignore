@@ -1,0 +1,6 @@
+# 빌드 결과물 (tools/package.sh)
+dist/
+
+# 서버 전용 파일은 저장소에 두지 않는다
+*.env
+!*.env.example

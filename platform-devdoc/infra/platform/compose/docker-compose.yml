@@ -1,0 +1,106 @@
+# 플랫폼 기반 서비스: DB(MariaDB), Redis, 뒷단 Nginx.
+# 보통은 platformctl <명령> 으로 실행한다. (scripts/platformctl.sh)
+#
+# 서비스(API, 웹)는 이 파일에 쓰지 않는다. tools/new-service.sh 가 services/<이름>.yml 을 만들고,
+# platformctl 이 이 파일과 services/*.yml 을 함께 읽는다. (docker compose -f 여러 개)
+#
+# 경로 변수(PLATFORM_HOME, PLATFORM_DATA)는 platformctl 이 넘겨준다. (common.sh 의 값)
+# 비밀번호는 서버의 ${PLATFORM_HOME}/config/platform.env 에 있다. (항목은 platform.env.example, git 에 넣지 않음)
+#
+# 이미지 이름표는 항상 정확한 버전으로 고정한다. (latest 금지: 같은 명령이 날마다 다른 결과를 내지 않게)
+
+name: platform
+
+# Docker 로그 크기 제한: 컨테이너마다 50MB x 5개까지만 남기고 오래된 것부터 지운다.
+# 오래 보관할 로그는 ELK(docker-compose.elk.yml)가 따로 모은다.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "5"
+
+# 로그 수집(Filebeat) 대상 표시. labels 옵션에 적은 라벨이 Docker 로그 한 줄마다 함께 기록된다.
+x-logging-collect: &logging-collect
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "5"
+    labels: "platform_service,platform_kind"
+
+services:
+  db:
+    image: mariadb:11.8.9
+    container_name: platform-db
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      TZ: Asia/Seoul
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      # 서버 안에서만 접속한다. (외부에 열린 서버라서 3306 을 밖으로 열지 않는다)
+      # PC 에서 접속이 필요하면 SSH 터널: ssh -L 3306:127.0.0.1:3306 <서버>
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - ${PLATFORM_DATA:?}/db:/var/lib/mysql            # 데이터는 컨테이너 밖에 둔다
+    networks:
+      - platform-net
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  redis:
+    image: redis:8.10.3-alpine
+    container_name: platform-redis
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      TZ: Asia/Seoul
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    # 비밀번호를 명령 인자에 직접 쓰지 않고, 컨테이너 안의 환경변수에서 읽는다 ($$ = 컨테이너 안에서 풀림)
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes"]
+    volumes:
+      - ${PLATFORM_DATA:?}/redis:/data
+    networks:
+      - platform-net
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  nginx:
+    image: nginx:1.30.6-alpine
+    container_name: platform-nginx
+    restart: unless-stopped
+    logging: *logging-collect
+    labels:
+      platform_service: nginx
+      platform_kind: nginx
+    environment:
+      TZ: Asia/Seoul
+    ports:
+      # 서버에서 이 포트 하나만 연다. 앞단(도메인, 인증서)은 기존 Nginx 가 맡고 이 포트로 넘긴다.
+      - "10500:80"
+    volumes:
+      # 폴더째 연결한다. 파일 하나만 연결하면 git pull 로 바뀐 파일이 컨테이너에 보이지 않는다.
+      # 그래서 규칙을 바꾼 뒤에는 재시작 없이 platformctl nginx (검사 + reload) 로 반영된다.
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      # 서비스별 "지금 운영 중인 색" 파일. 서버 상태라서 git 이 아니라 서버 폴더에 있다.
+      - ${PLATFORM_HOME:?}/nginx/active:/etc/nginx/active:ro
+    networks:
+      - platform-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/nginx-health > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  platform-net:
+    name: platform-net        # ELK(docker-compose.elk.yml)도 이 네트워크를 같이 쓴다
