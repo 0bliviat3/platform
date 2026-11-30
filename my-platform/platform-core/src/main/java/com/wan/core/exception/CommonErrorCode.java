@@ -1,10 +1,16 @@
 package com.wan.core.exception;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.Accessors;
 import org.springframework.http.HttpStatus;
 
 /**
  * 모든 도메인이 공유하는 공통 오류 코드.
  */
+@Getter
+@Accessors(fluent = true)
+@RequiredArgsConstructor
 public enum CommonErrorCode implements ErrorCode {
 	/** 요청 값이 올바르지 않음 */
 	INVALID_REQUEST(HttpStatus.BAD_REQUEST, "잘못된 요청입니다."),
@@ -20,23 +26,8 @@ public enum CommonErrorCode implements ErrorCode {
 	private final HttpStatus status;
 	private final String message;
 
-	CommonErrorCode(HttpStatus status, String message) {
-		this.status = status;
-		this.message = message;
-	}
-
 	@Override
 	public String code() {
 		return name();
-	}
-
-	@Override
-	public String message() {
-		return message;
-	}
-
-	@Override
-	public HttpStatus status() {
-		return status;
 	}
 }

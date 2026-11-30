@@ -28,6 +28,18 @@ management:
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml
 
+logging:
+  # 로그 줄마다 요청 ID 와 사용자 ID 를 붙인다. (RequestContextFilter 가 MDC 에 넣는다. 서버의 JSON 로그는 항목으로 들어간다)
+  pattern:
+    correlation: "[req=%X{requestId:-} user=%X{userId:-}] "
+
 wan:
   security:
     open: false
+    # 데이터를 바꾸는 요청을 받는 화면 주소 (쉼표로 여러 개). 예) https://home.example.com
+    allowed-origins: ${ALLOWED_ORIGINS}
+    # 로그인 없이 부를 수 있는 API (헬스체크는 항상 열려 있다)
+    public-paths: []
+    # 앞단 Nginx + oauth2-proxy 가 넘기는 사용자 헤더를 믿기 위한 비밀 값 (Nginx 설정과 같은 값)
+    gateway:
+      secret: ${GATEWAY_SECRET}

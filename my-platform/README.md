@@ -40,10 +40,17 @@ my-platform/
 | 업무 예외   | `ErrorCode`, `BusinessException`               | 서비스별 `ErrorCode` enum 을 만들고 `throw new BusinessException(코드);`   |
 | 예외 처리   | `GlobalExceptionHandler`                       | 직접 쓰지 않는다. 예외를 같은 JSON 오류 응답으로 바꿔 준다                 |
 | 파일 응답   | `FileResponse`                                 | `return FileResponse.download(bytes, "이름.docx");`                        |
-| 보안 기본값 | `SecurityConfiguration`                        | local 은 전부 허용, 그 외는 `/api/health` 빼고 인증 필요 (인증 수단은 없음) |
-| 요청 로그   | `RequestLogInterceptor`                        | `/api/**` 호출마다 `→ 요청`, `← 상태 (ms)` 한 줄씩                         |
+| 보안        | `SecurityConfiguration`, `GatewayAuthenticationFilter` | local 은 전부 허용. 서버는 앞단(Nginx + oauth2-proxy)이 넘긴 사용자 헤더로 인증 (`platform-devdoc/docs/auth.md`) |
+| 로그인 사용자 | `AuthenticatedUser`                          | `@AuthenticationPrincipal AuthenticatedUser user` → `user.getId()`, `getRoles()`   |
+| CSRF 대신   | `OriginCheckFilter`                            | POST 등은 `wan.security.allowed-origins` 의 화면 주소에서 온 것만 받는다           |
+| API 권한    | `AuthorizationManager<RequestAuthorizationContext>` 빈 | 서비스가 등록하면 모든 API 의 허용 여부를 그 빈이 정한다 (없으면 로그인만 확인)   |
+| 요청 로그   | `RequestContextFilter`, `RequestLogInterceptor` | 요청 끝에 한 줄: `← 200 GET /api/... (12 ms, DB 2건 5 ms)`. 줄마다 `requestId`, `userId` |
+| DB 로그     | `DbCallLogInterceptor`, `@QuietDbLog`          | MyBatis 호출마다 한 줄 (값, 시간, 건수). 1초 이상이면 WARN. 비밀값 이름은 가린다   |
+| Redis       | `RedisKeys`                                    | 쓰는 서비스만 의존성 추가. `redisKeys.of("lock", id)` → `memo:lock:<id>`          |
 | 상태 확인   | `HealthController`                             | `GET /api/health`                                                          |
 | MyBatis     | `MyBatisConfiguration`                         | `EMP_CODE` 컬럼 → `empCode` 자동 매핑                                      |
+
+platform-common 의 `CodeEnum` 은 DB 코드값을 가진 enum 의 규약입니다. (`value()`, `is(dbValue)`, `CodeEnum.find(타입, dbValue)`)
 
 platform-common 의 파일 유틸(`SafePaths`, `StoredFileNames`, `SafeFileCopy`, `FileHashes`)은 파일 업로드를 다룰 때 씁니다.
 사용자가 보낸 파일 이름을 저장 경로에 그대로 쓰지 않기 위한 도구입니다.
@@ -64,10 +71,12 @@ tools/new-domain.sh memo --port 10510                    # -> platform-memo, com
 com.wan.<서비스>.<기능>/
  ├ controller/   요청을 받고 CommonResponse 로 감싸서 돌려준다. 로직은 두지 않는다
  ├ service/      업무 로직. 규칙 위반은 BusinessException 으로 알린다
- ├ dto/          요청·응답 모양 (Java record). 화면의 types.ts 와 필드 이름을 똑같이 맞춘다
- ├ enums/        <기능>ErrorCode (ErrorCode 구현), 상태값 enum
+ ├ dto/req/      요청 모양 (<이름>ReqVo, Java record). 입력 검증(@NotBlank 등)은 여기에
+ ├ dto/res/      응답 모양 (<이름>ResVo). 화면의 types.ts 와 필드 이름을 똑같이 맞춘다
+ ├ enums/        <기능>ErrorCode (ErrorCode 구현), 코드값 enum (CodeEnum 구현)
  ├ mapper/       MyBatis 매퍼 (XML 은 resources/mapper/ 아래)
- └ client/       외부 시스템 연동. 인터페이스를 두고 구현은 client/impl/ 에 둔다
+ ├ client/       외부 시스템 연동. 인터페이스를 두고 구현은 client/impl/ 에 둔다
+ └ config/       서비스 설정 (<이름>Properties, @ConfigurationProperties record)
 ```
 
 API 경로는 `/api/<서비스>/<기능>` 으로 맞춥니다. (예: `/api/memo/notes`) 화면과 nginx 가 이 규칙에 기대고 있습니다.
@@ -98,6 +107,8 @@ $env:JAVA_HOME = "<JDK 21 경로>"
 - 설정을 추가하면 `application.yml` 에 `${환경변수}` 로 쓰고 `application-example.yml` 의 목록에도 이름을 더합니다.
 - 비밀값(주소, 계정, 키)은 저장소에 쓰지 않습니다.
 - 외부 연동 설정은 `@ConfigurationProperties` record 로 받고, 값이 비었으면 시작할 때 막습니다.
+- 보안 설정(`wan.security`)의 서버 값은 `GATEWAY_SECRET`, `ALLOWED_ORIGINS` 환경변수로 받습니다. local 은 `open: true` 라서 필요 없습니다.
+- 로컬에서 DEBUG 로그(요청이 들어올 때의 줄, `@QuietDbLog` 의 DB 로그)를 보려면 `application-local.yml` 의 `logging.level.com.wan` 을 씁니다.
 
 ## 6. 자주 쓰는 명령
 

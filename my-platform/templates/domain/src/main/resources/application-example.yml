@@ -9,5 +9,7 @@
 #   __NAME_UPPER___DB_URL         DB 접속 주소
 #   __NAME_UPPER___DB_USERNAME    DB 계정
 #   __NAME_UPPER___DB_PASSWORD    DB 비밀번호
+#   ALLOWED_ORIGINS               화면 주소 (예: https://home.example.com). 데이터를 바꾸는 요청은 이 주소에서 온 것만 받는다
+#   GATEWAY_SECRET                앞단 Nginx 가 붙이는 비밀 헤더 값 (32바이트 이상, Nginx 설정과 같은 값)
 #
 # 서비스에 설정이 추가되면 application.yml 에 ${환경변수} 로 쓰고, 이 목록에도 이름을 추가한다.

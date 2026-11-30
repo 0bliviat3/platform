@@ -4,6 +4,7 @@ import com.wan.core.db.MyBatisConfiguration;
 import com.wan.core.exception.GlobalExceptionHandler;
 import com.wan.core.health.HealthController;
 import com.wan.core.logging.RequestLogConfiguration;
+import com.wan.core.redis.RedisConfiguration;
 import com.wan.core.security.SecurityConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.Import;
@@ -14,6 +15,6 @@ import org.springframework.context.annotation.Import;
  */
 @AutoConfiguration(beforeName = "org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration")
 @Import({GlobalExceptionHandler.class, SecurityConfiguration.class, MyBatisConfiguration.class,
-	HealthController.class, RequestLogConfiguration.class})
+	HealthController.class, RequestLogConfiguration.class, RedisConfiguration.class})
 public class CoreAutoConfiguration {
 }

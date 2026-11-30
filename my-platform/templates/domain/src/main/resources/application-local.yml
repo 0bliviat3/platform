@@ -13,6 +13,16 @@ management:
     db:
       enabled: false
 
+logging:
+  level:
+    # 요청이 들어올 때의 줄(→)과 DEBUG 로 낮춘 DB 로그까지 본다.
+    com.wan: DEBUG
+
 wan:
   security:
+    # 전체 허용 (local 프로파일에서만 켜진다). 인증을 시험할 때는 false 로 바꾸고 아래 헤더를 붙여 호출한다.
+    #   curl -H "X-Gateway-Secret: local-gateway-secret-0123456789abcdef" -H "X-Auth-Request-User: alice" ...
     open: true
+    allowed-origins: http://localhost:__WEB_PORT__
+    gateway:
+      secret: local-gateway-secret-0123456789abcdef

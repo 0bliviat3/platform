@@ -5,6 +5,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -23,6 +25,23 @@ public class GlobalExceptionHandler {
 	public ResponseEntity<CommonResponse<Void>> handleBusiness(BusinessException e) {
 		ErrorCode code = e.getErrorCode();
 		return ResponseEntity.status(code.status()).body(CommonResponse.fail(code, e.getMessage()));
+	}
+
+	/**
+	 * 권한 없음: 메소드 권한 검사(@PreAuthorize 등)가 던지는 예외를 403 으로 바꾼다.
+	 * 이 처리기가 없으면 아래 {@link Exception} 처리기가 먼저 잡아 500 으로 나간다.
+	 */
+	@ExceptionHandler(AccessDeniedException.class)
+	public ResponseEntity<CommonResponse<Void>> handleAccessDenied(AccessDeniedException e) {
+		CommonErrorCode code = CommonErrorCode.FORBIDDEN;
+		return ResponseEntity.status(code.status()).body(CommonResponse.fail(code, code.message()));
+	}
+
+	/** 인증 실패: 컨트롤러 안에서 던져진 인증 예외를 401 로 바꾼다. */
+	@ExceptionHandler(AuthenticationException.class)
+	public ResponseEntity<CommonResponse<Void>> handleAuthentication(AuthenticationException e) {
+		CommonErrorCode code = CommonErrorCode.UNAUTHORIZED;
+		return ResponseEntity.status(code.status()).body(CommonResponse.fail(code, code.message()));
 	}
 
 	/** 입력 검증 실패: 첫 번째 필드 오류를 메시지로 내려준다. */

@@ -28,6 +28,7 @@ done
 [[ "$PKG" =~ ^[a-z][a-z0-9]*$ ]] || { echo "패키지명은 소문자 영문/숫자만 가능합니다: $PKG" >&2; exit 1; }
 [[ "$PORT" =~ ^[0-9]{4,5}$ ]] || { echo "--port 가 필요합니다. (4~5자리 숫자, 기본 포트 8080 은 쓰지 않는다)" >&2; exit 1; }
 NAME_UPPER="${NAME^^}" # 환경변수 이름에 쓴다. (예: aegis -> AEGIS_DB_URL)
+WEB_PORT=$((PORT + 100)) # 화면 앱 포트 규칙 (백엔드 + 100). 로컬 allowed-origins 에 쓴다.
 case "$DB" in
 	mariadb)
 		DB_DRIVER='libs.mariadb.jdbc'
@@ -53,6 +54,7 @@ find "$DEST" -type f | while read -r f; do
 		-e "s|__NAME_UPPER__|$NAME_UPPER|g" \
 		-e "s|__NAME__|$NAME|g" \
 		-e "s|__PKG__|$PKG|g" \
+		-e "s|__WEB_PORT__|$WEB_PORT|g" \
 		-e "s|__PORT__|$PORT|g" \
 		-e "s|__DB_DRIVER__|$DB_DRIVER|g" \
 		-e "s|__DB_URL__|$DB_URL|g" \
