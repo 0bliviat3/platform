@@ -38,3 +38,25 @@
 	--radius-md: 8px;
 	--shadow-card: 0 1px 3px rgb(16 24 40 / 0.08), 0 1px 2px rgb(16 24 40 / 0.04);
 }
+
+/*
+ * 공통 UI 컴포넌트(shadcn 방식)가 쓰는 의미 이름. 위에서 정의한 색을 가리키므로, 색을 바꿀 때는 위의 값만 바꾼다.
+ * 예) bg-background, text-muted-foreground, border-input
+ */
+@theme {
+	--color-background: var(--color-surface);
+	--color-foreground: var(--color-ink);
+	--color-card: var(--color-surface);
+	--color-card-foreground: var(--color-ink);
+	--color-primary-foreground: var(--color-primary-fg);
+	--color-secondary: var(--color-page);
+	--color-secondary-foreground: var(--color-ink);
+	--color-muted: var(--color-page);
+	--color-muted-foreground: var(--color-ink-muted);
+	--color-accent: var(--color-page);
+	--color-accent-foreground: var(--color-ink);
+	--color-destructive: var(--color-danger);
+	--color-border: var(--color-line);
+	--color-input: var(--color-line);
+	--color-ring: var(--color-focus);
+}

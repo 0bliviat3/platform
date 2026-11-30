@@ -1,26 +1,36 @@
 /*
  * 백엔드 API 호출 도구의 본체. 앱은 이 파일의 함수를 직접 쓰지 않고, 맨 아래의 `api` 로만 호출한다.
+ * HTTP 요청은 axios 가 보내고, 이 파일은 그 위에서 오류와 401 처리를 우리 규칙으로 맞춘다.
  *
  * 위에서 아래로 한 겹씩 쌓여 있다.
  *   1) 부품        buildUrl, toFormData                    주소(조회 조건 붙이기)와 파일 폼 데이터 만들기
- *   2) 전송        send                                    fetch 한 번. 연결 실패와 시간 초과를 ApiError 로 바꾼다
- *   3) 응답 해석   toApiError, readData                    오류 응답과 공통 응답을 해석해서 data 를 꺼낸다
+ *   2) 전송        http(axios), 응답 인터셉터, execute      요청을 보낸다. 401 이면 앱이 등록한 처리를 거쳐 한 번 더 보낸다
+ *   3) 응답 해석   toApiError, readData                    오류와 공통 응답을 해석해서 data 를 꺼낸다
  *   4) 요청 종류   requestJson, requestUpload, requestDownload
  *                  JSON 주고받기 / 파일 올리고 JSON 받기 / 파일 받기. 보내는 방식과 제한 시간만 다르다
  *   5) 공개        api.get, post, put, delete, upload, download
  *
  * 호출 흐름 (예: api.post)
- *   api.post → requestJson → send(fetch) → readData → 성공이면 data 를 돌려주고, 실패면 ApiError 를 던진다
+ *   api.post → requestJson → execute(axios) → readData → 성공이면 data 를 돌려주고, 실패면 ApiError 를 던진다
  *
  * 지키는 규칙
  *   - 실패는 항상 ApiError 로 던진다. (서버 오류 응답, 연결 실패, 시간 초과, 응답 형식 이상 모두)
  *   - 파일 받기(requestDownload)는 성공 응답이 JSON 이 아니라 파일이므로 readData 를 거치지 않는다.
  *     오류일 때만 JSON 오류 본문을 해석한다.
- *   - 401 은 handleUnauthorized 한 곳에서만 처리한다.
+ *   - 401 은 응답 인터셉터 한 곳에서만 처리한다. (앱이 등록한 처리로 토큰을 다시 받고, 같은 요청을 한 번만 다시 보낸다)
  */
+import axios, { AxiosError } from "axios";
+import type { AxiosRequestConfig, AxiosResponse } from "axios";
 import { ApiError, defaultMessage } from "./errors";
 import { parseFileName } from "./file";
-import type { CommonResponse, DownloadedFile, FailResponse, FormFields, QueryParams } from "./types";
+import type { DownloadedFile, FailResponse, FormFields, QueryParams } from "./types";
+
+declare module "axios" {
+	interface AxiosRequestConfig {
+		/** 401 때문에 이미 한 번 다시 보낸 요청이면 true. 같은 요청을 계속 다시 보내지 않게 한다. */
+		retriedAfter401?: boolean;
+	}
+}
 
 /** 일반 요청의 응답 대기 제한 (30초) */
 const DEFAULT_TIMEOUT_MS = 30 * 1000;
@@ -28,13 +38,38 @@ const DEFAULT_TIMEOUT_MS = 30 * 1000;
 const FILE_TIMEOUT_MS = 5 * 60 * 1000;
 
 /**
- * 401(SSO 만료 등) 처리 자리.
- * <p>처리 방식(로그인 화면 이동, SSO 재인증)은 백엔드 인증 구성이 확정된 뒤 정한다. [미확정: 02 규칙 7.3]
- * 화면마다 따로 처리하지 않고 이 함수 한 곳에서 처리한다.
+ * 401 을 받았을 때 앱이 하는 일. 토큰을 다시 받아 오는 것이 성공해서 같은 요청을 한 번 더 보낼 수 있으면 true 를 돌려준다.
+ * <p>토큰을 어떻게 다시 받을지(경로, 로그인 화면 이동)는 서비스마다 다르므로 앱이 정해서 등록한다. 등록하지 않으면 401 은 그대로 오류가 된다.
+ *
+ * @param path 401 을 받은 요청의 경로. 로그인 요청처럼 다시 시도할 수 없는 경로를 앱이 걸러낼 때 쓴다.
  */
-function handleUnauthorized(): void {
-	// 아직 정해진 동작이 없다.
+export type UnauthorizedHandler = (path: string) => Promise<boolean>;
+
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+/**
+ * 401 처리 방식을 등록한다. 앱이 시작될 때 한 번 부른다. null 을 주면 등록을 해제한다.
+ * <p>사용처: 앱의 인증 구성 (템플릿: shared/auth/GatewaySession.tsx. 로그인이 만료되면 화면을 새로 열어 게이트웨이 로그인으로 보낸다)
+ */
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+	unauthorizedHandler = handler;
 }
+
+/** 모든 요청이 거치는 axios. 경로는 도메인 루트 기준(/api/...)으로 쓰며, 같은 도메인이라 쿠키는 자동으로 실린다. */
+const http = axios.create();
+
+/** 응답 인터셉터: 401 이면 앱이 등록한 처리를 거쳐 같은 요청을 한 번만 다시 보낸다. 401 은 이 한 곳에서만 처리한다. */
+http.interceptors.response.use(undefined, async (error: unknown) => {
+	if (axios.isAxiosError(error)) {
+		const config = error.config;
+		if (error.response?.status === 401 && config && !config.retriedAfter401 && unauthorizedHandler) {
+			if (await unauthorizedHandler(config.url ?? "")) {
+				return http.request({ ...config, retriedAfter401: true });
+			}
+		}
+	}
+	throw error;
+});
 
 /** 경로 뒤에 조회 조건을 붙인다. 값은 자동으로 인코딩된다. */
 function buildUrl(path: string, params?: QueryParams): string {
@@ -58,81 +93,85 @@ function toFormData(fields: FormFields): FormData {
 	return form;
 }
 
-/** 요청을 보낸다. 연결 실패와 시간 초과를 ApiError 로 바꾼다. */
-async function send(path: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+/** 요청을 보낸다. 실패하면 ApiError 로 바꿔 던진다. */
+async function execute(config: AxiosRequestConfig): Promise<AxiosResponse> {
 	try {
-		return await fetch(path, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+		return await http.request(config);
 	} catch (e) {
-		if (e instanceof DOMException && e.name === "TimeoutError") {
-			throw new ApiError("TIMEOUT", "서버 응답이 너무 늦어 요청을 중단했습니다.", 0);
-		}
-		throw new ApiError("NETWORK_ERROR", "서버에 연결할 수 없습니다.", 0);
+		throw await toApiError(e);
 	}
 }
 
-/** 오류 응답을 ApiError 로 바꾼다. JSON 본문이 없으면 상태 코드별 기본 문구를 쓴다. */
-async function toApiError(response: Response): Promise<ApiError> {
-	let body: Partial<FailResponse> | null = null;
+/** 오류 응답의 본문을 꺼낸다. 파일 받기 요청은 오류 본문도 파일(Blob) 형태로 와서 글자로 바꿔 읽는다. */
+async function readFailBody(data: unknown): Promise<Partial<FailResponse> | null> {
 	try {
-		body = (await response.json()) as Partial<FailResponse>;
+		if (data instanceof Blob) {
+			return JSON.parse(await data.text()) as Partial<FailResponse>;
+		}
+		return data !== null && typeof data === "object" ? (data as Partial<FailResponse>) : null;
 	} catch {
-		// 본문이 JSON 이 아니면(프록시 오류 등) 기본 문구를 쓴다.
+		return null; // 본문이 JSON 이 아니면(프록시 오류 등) 기본 문구를 쓴다.
 	}
+}
+
+/** axios 가 던진 오류를 ApiError 로 바꾼다. JSON 본문이 없으면 상태 코드별 기본 문구를 쓴다. */
+async function toApiError(e: unknown): Promise<ApiError> {
+	if (e instanceof ApiError) return e;
+	if (!axios.isAxiosError(e)) {
+		return new ApiError("UNKNOWN_ERROR", "요청을 처리하지 못했습니다.", 0);
+	}
+	if (e.code === AxiosError.ECONNABORTED || e.code === AxiosError.ETIMEDOUT) {
+		return new ApiError("TIMEOUT", "서버 응답이 너무 늦어 요청을 중단했습니다.", 0);
+	}
+	if (!e.response) {
+		return new ApiError("NETWORK_ERROR", "서버에 연결할 수 없습니다.", 0);
+	}
+	const body = await readFailBody(e.response.data);
 	return new ApiError(
 		body?.code ?? "UNKNOWN_ERROR",
-		body?.message ?? defaultMessage(response.status),
-		response.status,
+		body?.message ?? defaultMessage(e.response.status),
+		e.response.status,
 	);
 }
 
-/** 공통 응답에서 data 를 꺼낸다. 실패하면 ApiError 를 던진다. */
-async function readData<T>(response: Response): Promise<T> {
-	if (response.status === 401) handleUnauthorized();
-	if (!response.ok) throw await toApiError(response);
-
-	let body: CommonResponse<T> | null = null;
-	try {
-		body = (await response.json()) as CommonResponse<T>;
-	} catch {
-		// 본문이 JSON 이 아니면 아래에서 처리한다.
-	}
-	if (!body || !body.success) {
+/** 공통 응답에서 data 를 꺼낸다. 실패하면 ApiError 를 던진다. (이 함수에는 성공 상태 코드의 응답만 들어온다) */
+function readData<T>(response: AxiosResponse): T {
+	const body = response.data as
+		{ success?: boolean; code?: string; message?: string | null; data?: T } | string | null;
+	if (body === null || typeof body !== "object" || !body.success) {
+		const fail = body !== null && typeof body === "object" ? body : null;
 		throw new ApiError(
-			body?.code ?? "UNKNOWN_ERROR",
-			body?.message ?? "응답 형식이 올바르지 않습니다.",
+			fail?.code ?? "UNKNOWN_ERROR",
+			fail?.message ?? "응답 형식이 올바르지 않습니다.",
 			response.status,
 		);
 	}
-	return body.data;
+	return body.data as T;
 }
 
 async function requestJson<T>(method: string, path: string, body?: unknown): Promise<T> {
-	const response = await send(
-		path,
-		{
-			method,
-			headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-			body: body === undefined ? undefined : JSON.stringify(body),
-		},
-		DEFAULT_TIMEOUT_MS,
-	);
+	const response = await execute({ method, url: path, data: body, timeout: DEFAULT_TIMEOUT_MS });
 	return readData<T>(response);
 }
 
 async function requestUpload<T>(path: string, fields: FormFields): Promise<T> {
 	// Content-Type 을 지정하지 않는다. 브라우저가 multipart 경계값을 붙여 준다.
-	const response = await send(path, { method: "POST", body: toFormData(fields) }, FILE_TIMEOUT_MS);
+	const response = await execute({ method: "POST", url: path, data: toFormData(fields), timeout: FILE_TIMEOUT_MS });
 	return readData<T>(response);
 }
 
 async function requestDownload(path: string, fields?: FormFields): Promise<DownloadedFile> {
-	const init: RequestInit = fields ? { method: "POST", body: toFormData(fields) } : { method: "GET" };
-	const response = await send(path, init, FILE_TIMEOUT_MS);
-	if (response.status === 401) handleUnauthorized();
-	if (!response.ok) throw await toApiError(response);
+	const response = await execute({
+		method: fields ? "POST" : "GET",
+		url: path,
+		data: fields ? toFormData(fields) : undefined,
+		responseType: "blob",
+		timeout: FILE_TIMEOUT_MS,
+	});
+	const disposition = response.headers["content-disposition"] as string | undefined;
 	return {
-		blob: await response.blob(),
-		fileName: parseFileName(response.headers.get("Content-Disposition")),
+		blob: response.data as Blob,
+		fileName: parseFileName(disposition ?? null),
 	};
 }
 

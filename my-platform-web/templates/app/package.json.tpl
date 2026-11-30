@@ -11,6 +11,7 @@
   "dependencies": {
     "@wan/api": "*",
     "@wan/ui": "*",
+    "@tanstack/react-query": "^5.108.4",
     "next": "^16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"
