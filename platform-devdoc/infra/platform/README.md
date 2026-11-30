@@ -57,6 +57,7 @@ echo "alias platformctl='bash /opt/platform/repo/platform-devdoc/infra/platform/
 source ~/.bashrc
 
 platformctl init     # 폴더, 비밀 값 파일(platform.env), 서비스별 색 파일 생성 (이미 있으면 건드리지 않음)
+#                      platform.env 의 ALLOWED_ORIGINS 에 화면 주소를 채운다 (예: https://lab.도메인). 비어 있으면 서비스가 시작하지 않는다
 platformctl up       # DB, Redis, 뒷단 Nginx 기동
 platformctl check    # 상태, DB 문자셋(utf8mb4), Redis 응답 확인
 ```
@@ -173,5 +174,5 @@ platformctl elk init | up | rollover | down | ps | logs <elasticsearch|kibana|fi
 ## 진행 예정
 
 - `backup.sh`: DB 덤프, 비밀 값 파일 사본. **복구 리허설**까지 해 봐야 백업이다.
-- 앞단 Nginx 연결 (`lab.도메인` -> 10500), 인증(SSO) 도입 후 외부 공개
+- 앞단 Nginx 연결 (`lab.도메인` -> 10500), 로그인(oauth2-proxy) 연결 후 외부 공개. 연결 전에는 서버의 API 가 모두 401 이다 (`docs/auth.md`)
 - CI(GitHub Actions 등)에서 jar 와 웹 압축을 만들면 `tools/package.sh` 를 없앤다

@@ -20,7 +20,8 @@ platform/
 - 서비스 하나 = 백엔드 모듈 하나(`platform-<이름>`) + 화면 앱 하나(`apps/<이름>`). 서비스끼리는 서로 호출하지 않습니다.
 - 브라우저는 항상 같은 도메인의 `/api` 로 호출합니다. 로컬에서는 nginx 대신 Next 개발 서버가 `/api` 를 백엔드로 넘깁니다.
 - 공통 기능은 백엔드 `platform-core`, `platform-common` 과 프론트 `packages/api`, `packages/ui` 에 있습니다.
-- 서버 구성과 배포(Docker, nginx, blue/green 무중단 배포, ELK 로그 검색)는 `platform-devdoc` 에 있습니다. 인증(SSO)과 CI 는 아직 없습니다.
+- 서버 구성과 배포(Docker, nginx, blue/green 무중단 배포, ELK 로그 검색)는 `platform-devdoc` 에 있습니다.
+- 로그인은 앱이 하지 않고 앞단(nginx + oauth2-proxy)이 합니다. 앱은 nginx 가 넘긴 사용자 헤더를 받습니다. (`platform-devdoc/docs/auth.md`, oauth2-proxy 연결은 아직) CI 는 아직 없습니다.
 
 ## 연습 한 바퀴
 
@@ -29,16 +30,16 @@ git switch -c round-01 baseline                                    # 1. 기준�
 
 cd my-platform
 tools/new-domain.sh memo --port 10510                              # 2. 백엔드 서비스 생성
-#    ErrorCode → dto → service → controller 순서로 기능 구현
+#    ErrorCode → dto(req/res) → mapper → service → controller 순서로 기능 구현
 ./gradlew :platform-memo:bootRun                                   #    http://localhost:10510/api/health
 
 cd ../my-platform-web
 tools/new-app.sh memo --title "메모" --port 10610 --api-port 10510  # 3. 화면 앱 생성
 #    루트 package.json 에 "dev:memo" 추가 → npm install
-#    types → api → hooks → components → app/page.tsx → layouts/menu.ts 순서로 구현
+#    types → api → hooks(useQuery/useMutation) → components → app/page.tsx → layouts/menu.ts 순서로 구현
 npm run dev:memo                                                   #    http://localhost:10610/memo
 
-#    4. 개발자 도구 Network 탭에서 /api 요청과 응답 확인
+#    4. 개발자 도구 Network 탭에서 /api 요청과 응답 확인 (응답 헤더 X-Request-ID 로 백엔드 로그의 [req=...] 를 찾는다)
 git add -A && git commit -m "feat: 메모 기능"                      # 5. 기록 남기기
 git push -u origin round-01
 

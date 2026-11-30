@@ -84,6 +84,9 @@ services:
       platform_kind: nginx
     environment:
       TZ: Asia/Seoul
+      # 앱에 넘기는 비밀 헤더 값. 시작할 때 templates/gateway.conf.template 에 넣어 /etc/nginx/gateway.conf 를 만든다. (docs/auth.md)
+      GATEWAY_SECRET: ${GATEWAY_SECRET:-}
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx   # 이미 있는 폴더여야 한다 (-> /etc/nginx/gateway.conf)
     ports:
       # 서버에서 이 포트 하나만 연다. 앞단(도메인, 인증서)은 기존 Nginx 가 맡고 이 포트로 넘긴다.
       - "10500:80"
@@ -91,6 +94,7 @@ services:
       # 폴더째 연결한다. 파일 하나만 연결하면 git pull 로 바뀐 파일이 컨테이너에 보이지 않는다.
       # 그래서 규칙을 바꾼 뒤에는 재시작 없이 platformctl nginx (검사 + reload) 로 반영된다.
       - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/templates:/etc/nginx/templates:ro
       # 서비스별 "지금 운영 중인 색" 파일. 서버 상태라서 git 이 아니라 서버 폴더에 있다.
       - ${PLATFORM_HOME:?}/nginx/active:/etc/nginx/active:ro
     networks:

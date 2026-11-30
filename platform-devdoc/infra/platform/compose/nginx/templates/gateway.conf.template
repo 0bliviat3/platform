@@ -1,0 +1,4 @@
+# 비밀 헤더 값. nginx 공식 이미지가 컨테이너를 시작할 때 환경변수(GATEWAY_SECRET)를 넣어
+# /etc/nginx/gateway.conf 로 만든다. (NGINX_ENVSUBST_OUTPUT_DIR) 값은 git 에 없다.
+# 값을 바꾸면 platformctl up 으로 nginx 컨테이너를 다시 만든다. (reload 로는 다시 만들어지지 않는다)
+set $gateway_secret "${GATEWAY_SECRET}";

@@ -9,7 +9,8 @@ platform-devdoc/
     platform/          플랫폼 서버 한 대의 구축 순서와 설정  -> infra/platform/README.md
   docs/
     blue-green.md      무중단 배포의 원리와 주의점
-    logging.md         로그 항목 설계, 검색 예시, core 에 구현할 과제
+    logging.md         로그 항목 설계, 검색 예시, core 의 로그 구현
+    auth.md            인증 설계 (게이트웨이 헤더 방식), oauth2-proxy 붙이기
   dist/                tools/package.sh 가 만든 배포 파일 (git 에 넣지 않음)
 ```
 
@@ -50,5 +51,5 @@ PC   infra/platform/tools/package.sh memo                               jar, 웹
 | 웹 빌드는 PowerShell 스크립트 | `tools/package.sh` (bash: Git Bash, Linux 둘 다) |
 | Nginx 규칙 파일 하나를 연결 -> 바꾸면 컨테이너 재시작 | 폴더째 연결 -> `platformctl nginx` 로 검사 후 reload (중단 없음) |
 | 배포 잠금 없음 | `flock` 으로 배포와 롤백이 동시에 돌지 않게 |
-| API 로그의 requestId, DB 호출 기록이 구현되어 있음 | 저장 방식만 준비. 구현은 `docs/logging.md` 의 과제 |
+| 서비스마다 자기 로그인과 토큰(JWT) | 앞단 한 곳에서 로그인(oauth2-proxy), 앱은 헤더로 사용자를 받는다 (`docs/auth.md`) |
 | Jenkins 컨테이너 | 뺐다 (CI 는 나중에 정한다) |

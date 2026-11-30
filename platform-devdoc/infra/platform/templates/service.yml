@@ -27,6 +27,9 @@ services:
       SERVER_PORT: "__API_PORT__"         # application.yml 의 server.port 와 같은 값
       JAVA_TOOL_OPTIONS: -Xms128m -Xmx384m
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs   # 로그를 JSON 한 줄로 (ELK 가 항목으로 저장)
+      # 보안 설정 (platform.env 의 공통 값). 비어 있으면 앱이 이유를 출력하고 시작하지 않는다. (docs/auth.md)
+      GATEWAY_SECRET: ${GATEWAY_SECRET:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
     labels:
       platform_service: __NAME__
       platform_kind: api

@@ -72,6 +72,15 @@ cmd_init() {
     echo "env file created (values are not shown): $PLATFORM_ENV"
     echo "keep a copy of the values in a safe place now."
   fi
+  # 나중에 추가된 항목: 이미 만든 env 파일에도 없으면 더한다. (기존 값은 건드리지 않는다)
+  if ! grep -q '^GATEWAY_SECRET=' "$PLATFORM_ENV"; then
+    printf 'GATEWAY_SECRET=%s\n' "$(openssl rand -hex 32)" >> "$PLATFORM_ENV"
+    echo "GATEWAY_SECRET added to $PLATFORM_ENV (value not shown)"
+  fi
+  if ! grep -q '^ALLOWED_ORIGINS=' "$PLATFORM_ENV"; then
+    printf 'ALLOWED_ORIGINS=\n' >> "$PLATFORM_ENV"
+    echo "ALLOWED_ORIGINS added to $PLATFORM_ENV: fill in the screen address (e.g. https://platform.example.com)"
+  fi
   chmod 600 "$PLATFORM_ENV"
 
   # 서비스마다: 비밀 값 파일(빈 파일)과 "지금 운영 중인 색" 파일(blue). 이미 있으면 건드리지 않는다.
