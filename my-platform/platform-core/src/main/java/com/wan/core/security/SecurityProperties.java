@@ -26,7 +26,8 @@ public record SecurityProperties(
 	List<String> publicPaths,
 	@DefaultValue
 	List<String> allowedOrigins,
-	Gateway gateway
+	Gateway gateway,
+	LocalUser localUser
 ) {
 
 	/**
@@ -65,6 +66,28 @@ public record SecurityProperties(
 		public String toString() {
 			return "Gateway[secret=****, secretHeader=" + secretHeader + ", userHeader=" + userHeader
 				+ ", emailHeader=" + emailHeader + ", groupsHeader=" + groupsHeader + "]";
+		}
+	}
+
+	/**
+	 * local 전체 허용 모드({@code open=true})에서 모든 요청을 이 사용자로 로그인한 것으로 본다.
+	 * open 이 false 면 쓰이지 않는다. open 은 local 프로파일에서만 켜지므로 서버에서는 쓰일 수 없다.
+	 *
+	 * @param id    사용자 ID (게이트웨이의 사용자 헤더 자리)
+	 * @param email 이메일 (없으면 null)
+	 * @param roles 그룹 이름 목록
+	 */
+	public record LocalUser(
+		String id,
+		String email,
+		@DefaultValue
+		List<String> roles
+	) {
+
+		public LocalUser {
+			if (id == null || id.isBlank()) {
+				throw new IllegalStateException("wan.security.local-user.id 가 비어 있습니다.");
+			}
 		}
 	}
 }

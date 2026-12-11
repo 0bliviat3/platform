@@ -77,6 +77,10 @@ public class SecurityConfiguration {
 			if (!environment.acceptsProfiles(Profiles.of("local"))) {
 				throw new IllegalStateException("wan.security.open=true 는 local 프로파일에서만 쓸 수 있습니다.");
 			}
+			// 가짜 사용자를 설정했으면 모든 요청을 그 사용자로 로그인시킨다. (게이트웨이 필터와 같은 자리)
+			if (properties.localUser() != null) {
+				http.addFilterBefore(new LocalUserFilter(properties.localUser()), AnonymousAuthenticationFilter.class);
+			}
 			http.csrf(AbstractHttpConfigurer::disable)
 				.authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
 			return http.build();
