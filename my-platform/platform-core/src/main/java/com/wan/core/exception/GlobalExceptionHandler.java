@@ -11,6 +11,7 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
  * 공통 예외 처리기. 모든 도메인이 같은 오류 응답 형식({@link CommonResponse})을 쓰게 한다.
@@ -60,6 +61,14 @@ public class GlobalExceptionHandler {
 	public ResponseEntity<CommonResponse<Void>> handleUnreadable(HttpMessageNotReadableException e) {
 		CommonErrorCode code = CommonErrorCode.INVALID_REQUEST;
 		return ResponseEntity.status(code.status()).body(CommonResponse.fail(code, "요청 본문을 읽을 수 없습니다."));
+	}
+
+	/** 주소의 값 형식 오류 (?status=FOO, /postings/abc). 받은 값은 메시지에 싣지 않는다. */
+	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
+	public ResponseEntity<CommonResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+		CommonErrorCode code = CommonErrorCode.INVALID_REQUEST;
+		return ResponseEntity.status(code.status())
+			.body(CommonResponse.fail(code, e.getName() + ": 값의 형식이 맞지 않습니다."));
 	}
 
 	/** 예상하지 못한 오류: 내부 정보는 노출하지 않고 로그에만 남긴다. */
