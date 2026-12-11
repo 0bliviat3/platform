@@ -22,10 +22,13 @@ import org.slf4j.spi.LoggingEventBuilder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * DB 호출 로그. MyBatis 를 거치는 모든 호출에 대해 프로시저 이름, 넘긴 값, 걸린 시간, 결과 건수를 한 줄로 남긴다.
@@ -36,7 +39,8 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>{@value #SLOW_MS} ms 이상 걸렸거나 실패하면 WARN, 그 밖에는 INFO ({@link QuietDbLog} 를 붙인 Mapper 메서드는 DEBUG)</li>
  *   <li>값은 Mapper XML 의 {@code #{이름}} 순서대로 남긴다. 이름이 비밀값을 뜻하면 가리고, 긴 값은 자르고, 전체가 너무 길면 뒤를 생략한다.
- *       <b>비밀값을 넘기는 파라미터는 이름에 password, token, secret 같은 말이 들어가게 짓는다.</b></li>
+ *       <b>비밀값을 넘기는 파라미터는 이름에 password, token, secret 같은 말이 들어가게 짓는다.</b>
+ *   개인정보는 서비스가 {@code wan.db-log.masked-names} 에 이름을 지정해 가린다. ({@link DbLogProperties})</li>
  *   <li>프로시저의 실행 시간 전체를 잰다. 프로시저 안의 어느 문장이 느린지는 알 수 없다.</li>
  * </ul>
  * <p>사용처: MyBatisConfiguration 이 등록 (core 를 쓰는 모든 서비스)
@@ -67,6 +71,16 @@ public class DbCallLogInterceptor implements Interceptor {
 
 	/** Mapper 메서드별 {@link QuietDbLog} 여부 */
 	private final Map<String, Boolean> quietStatements = new ConcurrentHashMap<>();
+
+	/** 서비스가 지정한 개인정보 파라미터 이름 (소문자) */
+	private final Set<String> maskedNames;
+
+	/** @param maskedNames 값을 가릴 파라미터 이름 ({@link DbLogProperties#maskedNames()}) */
+	public DbCallLogInterceptor(List<String> maskedNames) {
+		this.maskedNames = maskedNames.stream()
+			.map(name -> name.trim().toLowerCase(Locale.ROOT))
+			.collect(Collectors.toUnmodifiableSet());
+	}
 
 	@Override
 	public Object intercept(Invocation invocation) throws Throwable {
@@ -139,7 +153,7 @@ public class DbCallLogInterceptor implements Interceptor {
 	}
 
 	/** 넘긴 값을 "이름=값, 이름=값" 으로 만든다. 프로시저가 돌려주기만 하는 값(OUT)은 뺀다. */
-	private static String describeParameters(Configuration configuration, BoundSql boundSql) {
+	private String describeParameters(Configuration configuration, BoundSql boundSql) {
 		List<String> parts = new ArrayList<>();
 		int length = 0;
 		for (ParameterMapping mapping : boundSql.getParameterMappings()) {
@@ -147,9 +161,14 @@ public class DbCallLogInterceptor implements Interceptor {
 				continue;
 			}
 			String name = mapping.getProperty();
-			String value = SENSITIVE_NAME_PATTERN.matcher(name).find()
-				? "****"
-				: describeValue(valueOf(configuration, boundSql, name));
+			String value;
+			if (SENSITIVE_NAME_PATTERN.matcher(name).find()) {
+				value = "****";
+			} else {
+				// 개인정보는 값이 있는지만 남긴다. (null 이면 null 로 보여서 "안 넘어왔다"는 것은 알 수 있다)
+				Object raw = valueOf(configuration, boundSql, name);
+				value = raw != null && isMasked(name) ? "****" : describeValue(raw);
+			}
 			String part = name + "=" + value;
 			length += part.length();
 			if (length > MAX_PARAMS_LENGTH) { // 목록을 넘기는 일괄 처리에서 한 줄이 끝없이 길어지지 않게 여기서 멈춘다.
@@ -201,6 +220,12 @@ public class DbCallLogInterceptor implements Interceptor {
 		int method = statementId.lastIndexOf('.');
 		int type = statementId.lastIndexOf('.', method - 1);
 		return statementId.substring(type + 1);
+	}
+
+	/** #{req.memo} 처럼 점으로 이어진 이름은 마지막 부분으로 판단한다. */
+	private boolean isMasked(String name) {
+		String last = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+		return maskedNames.contains(last);
 	}
 
 	private static long elapsedMs(long startedAt) {
