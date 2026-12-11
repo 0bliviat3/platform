@@ -1,0 +1,39 @@
+-- 공고. 회사명과 직무만 필수다. 지원 등록에서 자동으로 만든 공고는 URL 이 없다.
+CREATE TABLE POSTING (
+						 POSTING_ID      BIGINT        NOT NULL AUTO_INCREMENT,
+						 MEMBER_ID       BIGINT        NOT NULL,
+						 COMPANY_NAME    VARCHAR(100)  NOT NULL,
+						 JOB_TITLE       VARCHAR(200)  NOT NULL,
+						 URL             VARCHAR(1000) NULL,
+						 URL_HASH        CHAR(64) CHARACTER SET ascii NULL COMMENT 'URL 의 SHA-256 (16진수 64자). 중복 확인용',
+						 CAREER_TEXT     VARCHAR(100)  NULL COMMENT '공고에 적힌 그대로',
+						 EMPLOYMENT_TYPE VARCHAR(20)   NULL COMMENT 'EmploymentType',
+						 DEADLINE_DATE   DATE          NULL COMMENT 'NULL 이면 상시',
+						 SOURCE          VARCHAR(20)   NULL COMMENT 'PostingSource',
+						 MEMO            TEXT          NULL COMMENT '민감',
+						 ARCHIVED_AT     DATETIME      NULL COMMENT '지원이 있어 지울 수 없는 공고를 보관한 시각',
+						 CREATED_AT      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+						 UPDATED_AT      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+						 PRIMARY KEY (POSTING_ID),
+	-- 자식 테이블(APPLICATION)이 (POSTING_ID, MEMBER_ID) 로 FK 를 걸기 위한 키
+						 UNIQUE KEY UK_POSTING_ID_MEMBER (POSTING_ID, MEMBER_ID),
+	-- 같은 회원이 같은 URL 을 두 번 등록하지 못한다. URL 이 없는(NULL) 공고는 여러 개여도 된다.
+						 UNIQUE KEY UK_POSTING_URL (MEMBER_ID, URL_HASH),
+						 CONSTRAINT FK_POSTING_MEMBER FOREIGN KEY (MEMBER_ID) REFERENCES MEMBER (MEMBER_ID) ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+
+-- 기록 (S12 기록 카드). 바뀐 값은 저장하지 않고 바뀐 컬럼 이름만 남긴다.
+CREATE TABLE ACTIVITY (
+						  ACTIVITY_ID    BIGINT       NOT NULL AUTO_INCREMENT,
+						  MEMBER_ID      BIGINT       NOT NULL,
+						  TARGET_TYPE    VARCHAR(20)  NOT NULL COMMENT 'ActivityTarget',
+						  TARGET_ID      BIGINT       NOT NULL COMMENT '대상이 여러 테이블이라 FK 를 걸지 않는다',
+						  POSTING_ID     BIGINT       NULL COMMENT '공고와 관련된 기록이면 채운다. 공고를 지워도 기록이 남도록 FK 를 걸지 않는다',
+						  ACTION         VARCHAR(20)  NOT NULL COMMENT 'ActivityAction',
+						  CHANGED_FIELDS VARCHAR(500) NULL COMMENT '바뀐 컬럼 이름 (쉼표로 이음). 값은 저장하지 않는다',
+						  CREATED_AT     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+						  PRIMARY KEY (ACTIVITY_ID),
+	-- S12: WHERE MEMBER_ID = ? AND POSTING_ID = ? ORDER BY CREATED_AT DESC
+						  KEY IX_ACTIVITY_POSTING (MEMBER_ID, POSTING_ID, CREATED_AT),
+						  CONSTRAINT FK_ACTIVITY_MEMBER FOREIGN KEY (MEMBER_ID) REFERENCES MEMBER (MEMBER_ID) ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;

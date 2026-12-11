@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wan.jobflow.posting.mapper.PostingMapper">
+
+	<!-- 목록과 탭 개수가 같이 쓰는 조건: 내 공고, 보관 제외, 검색어 -->
+	<sql id="listWhere">
+		WHERE MEMBER_ID = #{memberId}
+		AND ARCHIVED_AT IS NULL
+		<if test="q != null and q != ''">
+			AND (COMPANY_NAME LIKE CONCAT('%', #{q}, '%') OR JOB_TITLE LIKE CONCAT('%', #{q}, '%'))
+		</if>
+	</sql>
+
+	<!-- 탭 조건. APPLIED 는 APPLICATION 테이블(V3)이 생기면 채운다. -->
+	<sql id="statusWhere">
+		<choose>
+			<when test="status != null and status.name() == 'INTEREST'">
+				AND (DEADLINE_DATE IS NULL OR DEADLINE_DATE &gt;= CURDATE())
+			</when>
+			<when test="status != null and status.name() == 'CLOSED'">
+				AND DEADLINE_DATE &lt; CURDATE()
+			</when>
+			<when test="status != null and status.name() == 'APPLIED'">
+				AND FALSE
+			</when>
+		</choose>
+	</sql>
+
+	<select id="countList" resultType="long">
+		SELECT COUNT(*)
+		FROM POSTING
+		<include refid="listWhere"/>
+		<include refid="statusWhere"/>
+	</select>
+
+	<select id="findList" resultType="com.wan.jobflow.posting.mapper.PostingListRow">
+		SELECT POSTING_ID, COMPANY_NAME, JOB_TITLE, URL, EMPLOYMENT_TYPE, DEADLINE_DATE, SOURCE, CREATED_AT
+		FROM POSTING
+		<include refid="listWhere"/>
+		<include refid="statusWhere"/>
+		<choose>
+			<!-- 마감일 순. 상시(NULL)는 뒤로 -->
+			<when test="sort != null and sort.name() == 'DEADLINE'">
+				ORDER BY DEADLINE_DATE IS NULL, DEADLINE_DATE, POSTING_ID DESC
+			</when>
+			<otherwise>
+				ORDER BY POSTING_ID DESC
+			</otherwise>
+		</choose>
+		LIMIT #{size} OFFSET #{offset}
+	</select>
+
+	<select id="countByStatus" resultType="com.wan.jobflow.posting.mapper.PostingCountRow">
+		SELECT COUNT(*) AS ALL_COUNT,
+			COALESCE(SUM(DEADLINE_DATE IS NULL OR DEADLINE_DATE &gt;= CURDATE()), 0) AS INTEREST_COUNT,
+			0 AS APPLIED_COUNT,
+			COALESCE(SUM(DEADLINE_DATE &lt; CURDATE()), 0) AS CLOSED_COUNT
+		FROM POSTING
+		<include refid="listWhere"/>
+	</select>
+
+	<select id="findById" resultType="com.wan.jobflow.posting.mapper.PostingRow">
+		SELECT
+			POSTING_ID,
+			COMPANY_NAME,
+			JOB_TITLE,
+			URL,
+			CAREER_TEXT,
+			EMPLOYMENT_TYPE,
+			DEADLINE_DATE,
+			SOURCE,
+			MEMO,
+			ARCHIVED_AT,
+			CREATED_AT,
+			UPDATED_AT
+		FROM POSTING
+		WHERE POSTING_ID = #{postingId}
+		AND MEMBER_ID = #{memberId}
+	</select>
+
+	<select id="findIdByUrl" resultType="long">
+		SELECT POSTING_ID
+		FROM POSTING
+		WHERE MEMBER_ID = #{memberId}
+		AND URL_HASH = SHA2(#{url}, 256)
+	</select>
+
+	<!-- URL 이 null 이면 SHA2 도 null 이라 URL_HASH 가 비고, 유일키에 걸리지 않는다. -->
+	<insert id="insert" useGeneratedKeys="true" keyProperty="postingId">
+		INSERT INTO POSTING (
+			MEMBER_ID,
+			COMPANY_NAME,
+			JOB_TITLE,
+			URL,
+			URL_HASH,
+			CAREER_TEXT,
+			EMPLOYMENT_TYPE,
+			DEADLINE_DATE,
+			SOURCE,
+			MEMO
+		) VALUES (
+			#{memberId},
+			#{companyName},
+			#{jobTitle},
+			#{url},
+			SHA2(#{url}, 256),
+			#{careerText},
+			#{employmentType},
+			#{deadlineDate},
+			#{source},
+			#{memo}
+		)
+	</insert>
+
+	<update id="update">
+		UPDATE POSTING
+		SET COMPANY_NAME = #{companyName},
+			JOB_TITLE = #{jobTitle},
+			URL = #{url},
+			URL_HASH = SHA2(#{url}, 256),
+			CAREER_TEXT = #{careerText},
+			EMPLOYMENT_TYPE = #{employmentType},
+			DEADLINE_DATE = #{deadlineDate},
+			SOURCE = #{source},
+			MEMO = #{memo}
+		WHERE POSTING_ID = #{postingId}
+		AND MEMBER_ID = #{memberId}
+	</update>
+
+	<!-- 이미 보관했으면 처음 보관한 시각을 그대로 둔다. -->
+	<update id="archive">
+		UPDATE POSTING
+		SET ARCHIVED_AT = COALESCE(ARCHIVED_AT, NOW())
+		WHERE POSTING_ID = #{postingId}
+		AND MEMBER_ID = #{memberId}
+	</update>
+
+	<delete id="delete">
+		DELETE FROM POSTING
+		WHERE POSTING_ID = #{postingId}
+		AND MEMBER_ID = #{memberId}
+	</delete>
+
+</mapper>

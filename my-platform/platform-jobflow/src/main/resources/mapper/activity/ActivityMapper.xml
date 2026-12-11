@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wan.jobflow.activity.mapper.ActivityMapper">
+	<insert id="insert">
+		INSERT INTO ACTIVITY (
+			MEMBER_ID,
+			TARGET_TYPE,
+			TARGET_ID,
+			POSTING_ID,
+			ACTION,
+			CHANGED_FIELDS
+		) VALUES (
+			#{memberId},
+			#{targetType},
+			#{targetId},
+			#{postingId},
+			#{action},
+			#{changedFields}
+		)
+	</insert>
+
+	<!-- IX_ACTIVITY_POSTING 으로 찾고 정렬한다. 한 트랜잭션의 기록은 CREATED_AT 이 같아서 ACTIVITY_ID 로 한 번 더 정렬 -->
+	<select id="findByPosting" resultType="com.wan.jobflow.activity.mapper.ActivityRow">
+		SELECT ACTIVITY_ID, TARGET_TYPE, TARGET_ID, ACTION, CHANGED_FIELDS, CREATED_AT
+		FROM ACTIVITY
+		WHERE MEMBER_ID = #{memberId}
+		AND POSTING_ID = #{postingId}
+		ORDER BY CREATED_AT DESC, ACTIVITY_ID DESC
+		LIMIT #{limit}
+	</select>
+
+	<delete id="deleteByPosting">
+		DELETE FROM ACTIVITY
+		WHERE MEMBER_ID = #{memberId}
+		AND POSTING_ID = #{postingId}
+	</delete>
+
+</mapper>
