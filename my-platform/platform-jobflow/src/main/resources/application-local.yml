@@ -1,0 +1,24 @@
+# 로컬 개발용: 도커의 MariaDB(platform-db-local)를 쓴다.
+spring:
+  datasource:
+    url: jdbc:mariadb://localhost:3306/jobflow
+    username: local
+    password: local
+
+logging:
+  level:
+    # 요청이 들어올 때의 줄(→)과 DEBUG 로 낮춘 DB 로그까지 본다.
+    com.wan: DEBUG
+
+wan:
+  security:
+    # 전체 허용 (local 프로파일에서만 켜진다). 인증을 시험할 때는 false 로 바꾸고 아래 헤더를 붙여 호출한다.
+    #   curl -H "X-Gateway-Secret: local-gateway-secret-0123456789abcdef" -H "X-Auth-Request-User: alice" ...
+    open: true
+    # 모든 요청을 이 사용자로 로그인한 것으로 본다. (open 모드 전용)
+    local-user:
+      id: local-dev
+      email: local-dev@example.com
+    allowed-origins: http://localhost:10620
+    gateway:
+      secret: local-gateway-secret-0123456789abcdef
