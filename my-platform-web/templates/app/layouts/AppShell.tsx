@@ -10,7 +10,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 	return (
 		<div className="grid min-h-screen grid-rows-[3.5rem_auto_1fr] md:grid-cols-[var(--spacing-sidebar)_1fr] md:grid-rows-[3.5rem_1fr]">
 			<header className="sticky top-0 z-10 flex items-center gap-3 bg-nav px-3 text-nav-fg-strong md:col-span-2 md:gap-6 md:px-6">
-				<span className="text-lg font-extrabold tracking-widest">PSNET</span>
+				<span className="text-lg font-extrabold tracking-widest">PLATFORM</span>
 				<nav aria-label="서비스 선택" className="hidden md:block">
 					<ul className="flex gap-1">
 						{TOP_MENU.map((item) => (
