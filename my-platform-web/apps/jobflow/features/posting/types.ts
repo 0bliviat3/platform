@@ -61,3 +61,43 @@ export interface PostingSearch {
 	page: number;
 	size: number;
 }
+
+/** 공고 상세. (백엔드: PostingDetailResVo) */
+export interface PostingDetail {
+	postingId: number;
+	companyName: string;
+	jobTitle: string;
+	url: string | null;
+	careerText: string | null;
+	employmentType: EmploymentType | null;
+	deadlineDate: string | null;
+	source: PostingSource | null;
+	memo: string | null;
+	status: PostingStatus;
+	archived: boolean;
+	createdAt: string;
+	updatedAt: string;
+}
+
+/** 등록·수정 요청. (백엔드: PostingSaveReqVo) 빈 칸은 null 로 보낸다. 수정은 모든 칸을 보낸다. */
+export interface PostingSaveRequest {
+	companyName: string;
+	jobTitle: string;
+	url: string | null;
+	careerText: string | null;
+	employmentType: EmploymentType | null;
+	deadlineDate: string | null;
+	source: PostingSource | null;
+	memo: string | null;
+}
+
+/** 중복 URL 확인 결과. (백엔드: CheckUrlResVo) */
+export interface CheckUrlResult {
+	exists: boolean;
+	postingId: number | null;
+}
+
+/** 등록 결과. (백엔드: PostingIdResVo) */
+export interface PostingIdResult {
+	postingId: number;
+}

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 import { SideNav } from "./SideNav";
 import { TOP_MENU } from "./menu";
 
@@ -34,7 +34,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 				</div>
 			</header>
 			<aside className="border-t border-nav-active bg-nav">
-				<SideNav />
+				<Suspense fallback={null}>
+					<SideNav />
+				</Suspense>
 			</aside>
 			<main className="min-w-0 p-4 md:p-6 lg:p-8">{children}</main>
 		</div>

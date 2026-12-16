@@ -7,6 +7,7 @@ import { usePostings } from "../hooks/usePostingQueries";
 import type { PostingSearch, PostingSort, PostingStatusFilter } from "../types";
 import { PostingStatusTabs } from "./PostingStatusTabs";
 import { PostingTable } from "./PostingTable";
+import Link from "next/link";
 
 const PAGE_SIZE = 20;
 
@@ -48,6 +49,9 @@ export function PostingList() {
 					<option value="LATEST">최근 등록순</option>
 					<option value="DEADLINE">마감일순</option>
 				</select>
+				<Button asChild>
+					<Link href="/postings/new">공고 등록</Link>
+				</Button>
 			</div>
 			<PostingStatusTabs
 				value={search.status}
