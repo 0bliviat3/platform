@@ -25,10 +25,10 @@ export function PostingEdit() {
 					error={update.error}
 					onSubmit={(request) =>
 						update.mutate(request, {
-							onSuccess: () => router.push("/postings"),
+							onSuccess: () => router.replace(`/postings/${id}`),
 						})
 					}
-					onCancel={() => router.push("/postings")}
+					onCancel={() => router.replace(`/postings/${id}`)}
 				/>
 			)}
 		</LoadView>

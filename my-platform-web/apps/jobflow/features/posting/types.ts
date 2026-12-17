@@ -101,3 +101,19 @@ export interface CheckUrlResult {
 export interface PostingIdResult {
 	postingId: number;
 }
+
+/** 기록 대상. (백엔드: ActivityTarget) */
+export type ActivityTarget = "POSTING" | "APPLICATION" | "STAGE" | "DOCUMENT";
+
+/** 기록 종류. (백엔드: ActivityAction) */
+export type ActivityAction = "CREATED" | "UPDATED" | "ARCHIVED" | "DELETED" | "RESULT_SET";
+
+/** 기록 한 줄. (백엔드: ActivityResVo) changedFields 는 바뀐 컬럼 이름이며 값은 없다. 없으면 빈 배열 */
+export interface ActivityItem {
+	activityId: number;
+	targetType: ActivityTarget;
+	targetId: number;
+	action: ActivityAction;
+	changedFields: string[];
+	createdAt: string;
+}
