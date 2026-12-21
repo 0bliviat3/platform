@@ -5,6 +5,7 @@ import com.wan.jobflow.activity.dto.res.ActivityResVo;
 import com.wan.jobflow.activity.enums.ActivityAction;
 import com.wan.jobflow.activity.service.ActivityService;
 import com.wan.jobflow.activity.service.ChangedFields;
+import com.wan.jobflow.application.mapper.ApplicationMapper;
 import com.wan.jobflow.common.dto.PageResVo;
 import com.wan.jobflow.common.enums.JobflowErrorCode;
 import com.wan.jobflow.common.util.SqlLike;
@@ -41,6 +42,7 @@ public class PostingService {
 
 	private final PostingMapper postingMapper;
 	private final ActivityService activityService;
+	private final ApplicationMapper applicationMapper;
 
 	@Transactional(readOnly = true)
 	public PageResVo<PostingListItemResVo, PostingCountResVo> list(
@@ -67,8 +69,9 @@ public class PostingService {
 
 	@Transactional(readOnly = true)
 	public PostingDetailResVo detail(long memberId, long postingId) {
-		// V3: 연결된 지원 요약을 붙인다.
-		return PostingDetailResVo.from(getOwned(memberId, postingId), LocalDate.now());
+		PostingRow row = getOwned(memberId, postingId);
+		Long applicationId = applicationMapper.findIdByPostingId(memberId, postingId);
+		return PostingDetailResVo.from(row, applicationId, LocalDate.now());
 	}
 
 	/** @return 새 공고 ID */
@@ -126,7 +129,11 @@ public class PostingService {
 	/** 삭제. 공고의 기록도 같이 지운다. (볼 화면이 없어진다) */
 	@Transactional
 	public void delete(long memberId, long postingId) {
-		getOwned(memberId, postingId); // V3: 지원이 있으면 POSTING_HAS_APPLICATION (409)
+		getOwned(memberId, postingId);
+
+		if (applicationMapper.findIdByPostingId(memberId, postingId) != null) {
+			throw new BusinessException(JobflowErrorCode.POSTING_HAS_APPLICATION);
+		}
 
 		activityService.deleteByPosting(memberId, postingId);
 		postingMapper.delete(memberId, postingId);

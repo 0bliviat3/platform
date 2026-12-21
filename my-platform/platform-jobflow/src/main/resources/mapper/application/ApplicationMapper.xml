@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wan.jobflow.application.mapper.ApplicationMapper">
+
+	<!--
+			지원마다 현재 상태를 계산한다. 목록, 개수, 상세가 모두 이것을 쓴다. (계산 규칙을 한 곳에 둔다)
+			  최종(FINAL) 결과가 합격이면 PASSED, 포기면 WITHDRAWN
+			  최종이 불합격이거나 불합격 단계가 하나라도 있으면 FAILED
+			  그 밖에는 ACTIVE
+			현재 단계는 SORT_ORDER 가 가장 큰 단계, 다음 일정은 오늘 이후 가장 가까운 단계 날짜다.
+			보관한 공고의 지원도 보여 준다. (보관한 공고는 지원 목록에서 찾아간다)
+	-->
+	<sql id="appSummary">
+		WITH STAGE_SUMMARY AS (
+			SELECT APPLICATION_ID,
+				MAX(SORT_ORDER) AS LAST_ORDER,
+				MAX(CASE WHEN STAGE_TYPE = 'FINAL' THEN RESULT END) AS FINAL_RESULT,
+				MAX(RESULT = 'FAIL') AS HAS_FAIL,
+				MIN(CASE WHEN SCHEDULED_DATE &gt;= CURDATE() THEN SCHEDULED_DATE END) AS NEXT_SCHEDULE_DATE
+			FROM APPLICATION_STAGE
+			WHERE MEMBER_ID = #{memberId}
+			GROUP BY APPLICATION_ID
+		),
+		APP AS (
+			SELECT A.APPLICATION_ID,
+				A.POSTING_ID,
+				P.COMPANY_NAME,
+				P.JOB_TITLE,
+				P.URL,
+				P.ARCHIVED_AT IS NOT NULL AS POSTING_ARCHIVED,
+				A.APPLIED_DATE,
+				A.CHANNEL,
+				A.MEMO,
+				A.CREATED_AT,
+				A.UPDATED_AT,
+				LS.STAGE_TYPE AS CURRENT_STAGE_TYPE,
+				LS.STAGE_NAME AS CURRENT_STAGE_NAME,
+				S.NEXT_SCHEDULE_DATE,
+				CASE
+					WHEN S.FINAL_RESULT = 'PASS' THEN 'PASSED'
+					WHEN S.FINAL_RESULT = 'WITHDRAWN' THEN 'WITHDRAWN'
+					WHEN S.FINAL_RESULT = 'FAIL' OR S.HAS_FAIL THEN 'FAILED'
+					ELSE 'ACTIVE'
+				END AS STATUS
+			FROM APPLICATION A
+			JOIN POSTING P
+				ON P.POSTING_ID = A.POSTING_ID AND P.MEMBER_ID = A.MEMBER_ID
+			LEFT JOIN STAGE_SUMMARY S ON S.APPLICATION_ID = A.APPLICATION_ID
+			LEFT JOIN APPLICATION_STAGE LS ON LS.APPLICATION_ID = A.APPLICATION_ID AND LS.SORT_ORDER = S.LAST_ORDER
+			WHERE A.MEMBER_ID = #{memberId}
+		)
+	</sql>
+
+	<sql id="listWhere">
+		<if test="q != null and q != ''">
+			AND (COMPANY_NAME LIKE CONCAT('%', #{q}, '%') OR JOB_TITLE LIKE CONCAT('%', #{q}, '%'))
+		</if>
+	</sql>
+
+	<sql id="statusWhere">
+		<if test="status != null and status.name() != 'ALL'">
+			AND STATUS = #{status}
+		</if>
+	</sql>
+
+	<select id="countList" resultType="long">
+		<include refid="appSummary" />
+		SELECT COUNT(*)
+		FROM APP
+		<where>
+			<include refid="listWhere" />
+			<include refid="statusWhere" />
+		</where>
+	</select>
+
+	<select id="findList" resultType="com.wan.jobflow.application.mapper.ApplicationListRow">
+		<include refid="appSummary" />
+		SELECT
+			APPLICATION_ID,
+			POSTING_ID,
+			COMPANY_NAME,
+			JOB_TITLE,
+			APPLIED_DATE,
+			CHANNEL,
+			POSTING_ARCHIVED,
+			CURRENT_STAGE_TYPE,
+			CURRENT_STAGE_NAME,
+			NEXT_SCHEDULE_DATE,
+			STATUS
+		FROM APP
+		<where>
+			<include refid="listWhere" />
+			<include refid="statusWhere" />
+		</where>
+		<choose>
+			<when test="sort != null and sort.name() == 'NEXT_SCHEDULE'">
+				ORDER BY NEXT_SCHEDULE_DATE IS NULL, NEXT_SCHEDULE_DATE, APPLIED_DATE DESC, APPLICATION_ID DESC
+			</when>
+			<otherwise>
+				ORDER BY APPLIED_DATE DESC, APPLICATION_ID DESC
+			</otherwise>
+		</choose>
+		LIMIT #{size} OFFSET #{offset}
+	</select>
+
+	<select id="countByStatus" resultType="com.wan.jobflow.application.mapper.ApplicationCountRow">
+		<include refid="appSummary" />
+		SELECT COUNT(*) AS ALL_COUNT,
+			COALESCE(SUM(STATUS = 'ACTIVE'), 0) AS ACTIVE_COUNT,
+			COALESCE(SUM(STATUS = 'PASSED'), 0) AS PASSED_COUNT,
+			COALESCE(SUM(STATUS = 'FAILED'), 0) AS FAILED_COUNT,
+			COALESCE(SUM(STATUS = 'WITHDRAWN'), 0) AS WITHDRAWN_COUNT
+		FROM APP
+		<where>
+			<include refid="listWhere" />
+		</where>
+	</select>
+
+	<select id="findById" resultType="com.wan.jobflow.application.mapper.ApplicationRow">
+		<include refid="appSummary" />
+		SELECT
+			APPLICATION_ID,
+			POSTING_ID,
+			COMPANY_NAME,
+			JOB_TITLE,
+			URL,
+			POSTING_ARCHIVED,
+			APPLIED_DATE,
+			CHANNEL,
+			MEMO,
+			STATUS,
+			CREATED_AT,
+			UPDATED_AT
+		FROM APP
+		WHERE APPLICATION_ID = #{applicationId}
+	</select>
+
+	<select id="findIdByPostingId" resultType="long">
+		SELECT APPLICATION_ID
+		FROM APPLICATION
+		WHERE POSTING_ID = #{postingId}
+		AND MEMBER_ID = #{memberId}
+	</select>
+
+	<insert id="insert" useGeneratedKeys="true" keyProperty="applicationId">
+		INSERT INTO APPLICATION (
+			MEMBER_ID,
+			POSTING_ID,
+			APPLIED_DATE,
+			CHANNEL,
+			MEMO
+		) VALUES (
+			#{memberId},
+			#{postingId},
+			#{appliedDate},
+			#{channel},
+			#{memo}
+		)
+	</insert>
+
+	<!-- 공고는 바꾸지 않는다. (다른 공고로 옮기기는 없음) -->
+	<update id="update">
+		UPDATE APPLICATION
+		SET APPLIED_DATE = #{appliedDate},
+			CHANNEL = #{channel},
+			MEMO = #{memo}
+		WHERE APPLICATION_ID = #{applicationId}
+		AND MEMBER_ID = #{memberId}
+	</update>
+
+	<delete id="delete">
+		DELETE FROM APPLICATION
+		WHERE APPLICATION_ID = #{applicationId}
+		AND MEMBER_ID = #{memberId}
+	</delete>
+
+	<select id="lockPostingId" resultType="long">
+		SELECT POSTING_ID
+		FROM APPLICATION
+		WHERE APPLICATION_ID = #{applicationId}
+		AND MEMBER_ID = #{memberId}
+		FOR UPDATE
+	</select>
+
+</mapper>

@@ -11,17 +11,24 @@
 		</if>
 	</sql>
 
-	<!-- 탭 조건. APPLIED 는 APPLICATION 테이블(V3)이 생기면 채운다. -->
+	<!-- 지원이 있는 공고. 상태는 지원함이 마감, 관심보다 먼저다. -->
+	<sql id="applied">
+		EXISTS (SELECT 1 FROM APPLICATION A WHERE A.POSTING_ID = POSTING.POSTING_ID AND A.MEMBER_ID = POSTING.MEMBER_ID)
+	</sql>
+
+	<!-- 탭 조건. -->
 	<sql id="statusWhere">
 		<choose>
 			<when test="status != null and status.name() == 'INTEREST'">
+				AND NOT <include refid="applied" />
 				AND (DEADLINE_DATE IS NULL OR DEADLINE_DATE &gt;= CURDATE())
 			</when>
 			<when test="status != null and status.name() == 'CLOSED'">
+				AND NOT <include refid="applied" />
 				AND DEADLINE_DATE &lt; CURDATE()
 			</when>
 			<when test="status != null and status.name() == 'APPLIED'">
-				AND FALSE
+				AND <include refid="applied" />
 			</when>
 		</choose>
 	</sql>
@@ -34,7 +41,8 @@
 	</select>
 
 	<select id="findList" resultType="com.wan.jobflow.posting.mapper.PostingListRow">
-		SELECT POSTING_ID, COMPANY_NAME, JOB_TITLE, URL, EMPLOYMENT_TYPE, DEADLINE_DATE, SOURCE, CREATED_AT
+		SELECT POSTING_ID, COMPANY_NAME, JOB_TITLE, URL, EMPLOYMENT_TYPE, DEADLINE_DATE, SOURCE, CREATED_AT,
+		<include refid="applied" /> AS APPLIED
 		FROM POSTING
 		<include refid="listWhere"/>
 		<include refid="statusWhere"/>
@@ -52,9 +60,11 @@
 
 	<select id="countByStatus" resultType="com.wan.jobflow.posting.mapper.PostingCountRow">
 		SELECT COUNT(*) AS ALL_COUNT,
-			COALESCE(SUM(DEADLINE_DATE IS NULL OR DEADLINE_DATE &gt;= CURDATE()), 0) AS INTEREST_COUNT,
-			0 AS APPLIED_COUNT,
-			COALESCE(SUM(DEADLINE_DATE &lt; CURDATE()), 0) AS CLOSED_COUNT
+			COALESCE(SUM(NOT <include refid="applied" />
+			AND (DEADLINE_DATE IS NULL OR DEADLINE_DATE &gt;= CURDATE())), 0) AS INTEREST_COUNT,
+			COALESCE(SUM(<include refid="applied" />), 0) AS APPLIED_COUNT,
+			COALESCE(SUM(NOT <include refid="applied" />
+			AND DEADLINE_DATE &lt; CURDATE()), 0) AS CLOSED_COUNT
 		FROM POSTING
 		<include refid="listWhere"/>
 	</select>
@@ -72,7 +82,8 @@
 			MEMO,
 			ARCHIVED_AT,
 			CREATED_AT,
-			UPDATED_AT
+			UPDATED_AT,
+			<include refid="applied" /> AS APPLIED
 		FROM POSTING
 		WHERE POSTING_ID = #{postingId}
 		AND MEMBER_ID = #{memberId}

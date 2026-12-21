@@ -30,7 +30,7 @@ public record PostingListItemResVo(
 			row.employmentType(),
 			row.deadlineDate(),
 			row.source(),
-			PostingStatus.of(row.deadlineDate(), today),
+			PostingStatus.of(row.applied(), row.deadlineDate(), today),
 			row.createdAt());
 	}
 

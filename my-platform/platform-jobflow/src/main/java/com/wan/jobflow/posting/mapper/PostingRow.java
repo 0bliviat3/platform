@@ -19,6 +19,7 @@ public record PostingRow(
 	String memo,
 	LocalDateTime archivedAt,
 	LocalDateTime createdAt,
-	LocalDateTime updatedAt
+	LocalDateTime updatedAt,
+	boolean applied
 ) {
 }

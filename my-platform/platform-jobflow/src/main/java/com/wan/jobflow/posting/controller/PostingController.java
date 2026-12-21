@@ -75,7 +75,7 @@ public class PostingController {
 	public CommonResponse<PostingIdResVo> create(
 		@AuthenticationPrincipal AuthenticatedUser user,
 		@Valid @RequestBody PostingSaveReqVo req) {
-    	long postingId = postingService.create(memberService.resolve(user), req);
+		long postingId = postingService.create(memberService.resolve(user), req);
 		return CommonResponse.ok(new PostingIdResVo(postingId));
 	}
 

@@ -21,11 +21,12 @@ public record PostingDetailResVo(
 	String memo,
 	PostingStatus status,
 	boolean archived,
+	Long applicationId,
 	LocalDateTime createdAt,
 	LocalDateTime updatedAt
 ) {
 
-	public static PostingDetailResVo from(PostingRow row, LocalDate today) {
+	public static PostingDetailResVo from(PostingRow row, Long applicationId, LocalDate today) {
 		return new PostingDetailResVo(
 			row.postingId(),
 			row.companyName(),
@@ -36,8 +37,9 @@ public record PostingDetailResVo(
 			row.deadlineDate(),
 			row.source(),
 			row.memo(),
-			PostingStatus.of(row.deadlineDate(), today),
+			PostingStatus.of(row.applied(), row.deadlineDate(), today),
 			row.archivedAt() != null,
+			applicationId,
 			row.createdAt(),
 			row.updatedAt());
 	}

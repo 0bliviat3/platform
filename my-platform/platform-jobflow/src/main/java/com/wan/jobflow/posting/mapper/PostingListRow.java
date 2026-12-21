@@ -15,6 +15,7 @@ public record PostingListRow(
 	EmploymentType employmentType,
 	LocalDate deadlineDate,
 	PostingSource source,
-	LocalDateTime createdAt
+	LocalDateTime createdAt,
+	boolean applied
 ) {
 }
