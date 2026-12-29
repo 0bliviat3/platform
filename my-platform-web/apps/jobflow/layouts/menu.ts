@@ -26,6 +26,7 @@ export const SIDE_MENU: SideMenuGroup[] = [
 		items: [
 			{ label: "홈", href: "/" },
 			{ label: "공고", href: "/postings" },
+			{ label: "지원", href: "/applications" },
 		],
 	},
 ];

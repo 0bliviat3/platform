@@ -1,12 +1,24 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { postingKeys } from "@/features/posting/hooks/usePostingQueries";
-import { createApplication } from "../api/applicationApi";
+import { createApplication, getApplications } from "../api/applicationApi";
+import { ApplicationSearch } from "../types";
 
 export const applicationKeys = {
 	all: ["application"] as const,
+	lists: ["application", "list"] as const,
+	list: (search: ApplicationSearch) => ["application", "list", search] as const,
 };
+
+export function useApplications(search: ApplicationSearch) {
+	return useQuery({
+		queryKey: applicationKeys.list(search),
+		queryFn: () => getApplications(search),
+		// 탭이나 페이지를 바꾸는 동안 이전 목록을 그대로 보여 준다.
+		placeholderData: keepPreviousData,
+	});
+}
 
 export function useCreateApplication() {
 	const queryClient = useQueryClient();

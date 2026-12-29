@@ -3,6 +3,7 @@
 import { useState, type SubmitEvent } from "react";
 import { Button, Input } from "@wan/ui";
 import { LoadView } from "@/shared/components/LoadView";
+import { Pager, lastPageOf } from "@/shared/components/Pager";
 import { usePostings } from "../hooks/usePostingQueries";
 import type { PostingSearch, PostingSort, PostingStatusFilter } from "../types";
 import { PostingStatusTabs } from "./PostingStatusTabs";
@@ -64,29 +65,12 @@ export function PostingList() {
 						<PostingTable items={page.items} />
 						<Pager
 							page={page.page}
-							lastPage={Math.max(1, Math.ceil(page.total / page.size))}
+							lastPage={lastPageOf(page.total, page.size)}
 							onChange={(p) => setSearch((prev) => ({ ...prev, page: p }))}
 						/>
 					</>
 				)}
 			</LoadView>
 		</div>
-	);
-}
-
-function Pager({ page, lastPage, onChange }: { page: number; lastPage: number; onChange: (page: number) => void }) {
-	if (lastPage <= 1) return null;
-	return (
-		<nav aria-label="페이지" className="flex items-center justify-center gap-3">
-			<Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>
-				이전
-			</Button>
-			<span className="text-sm">
-				{page} / {lastPage}
-			</span>
-			<Button variant="outline" size="sm" disabled={page >= lastPage} onClick={() => onChange(page + 1)}>
-				다음
-			</Button>
-		</nav>
 	);
 }
