@@ -14,8 +14,7 @@ import {
 	type PostingFormErrors,
 	type PostingFormValues,
 } from "../utils/postingForm";
-
-const CONTROL = "rounded-md border border-line bg-surface px-3 py-2";
+import { FORM_CONTROL, FORM_SELECT } from "@/shared/styles/form";
 
 interface PostingFormProps {
 	initial: PostingFormValues;
@@ -137,7 +136,7 @@ export function PostingForm({ initial, postingId, submitLabel, pending, error, o
 						onChange={(e) => set("memo", e.target.value)}
 						maxLength={POSTING_MAX_LENGTH.memo}
 						rows={6}
-						className={CONTROL}
+						className={FORM_CONTROL}
 					/>
 				)}
 			</Field>
@@ -183,7 +182,7 @@ function SelectField({
 	return (
 		<Field label={label}>
 			{(id) => (
-				<select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={`h-10 ${CONTROL}`}>
+				<select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={FORM_SELECT}>
 					<option value="">선택 안 함</option>
 					{Object.entries(options).map(([code, name]) => (
 						<option key={code} value={code}>

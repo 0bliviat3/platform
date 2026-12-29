@@ -75,6 +75,8 @@ export interface PostingDetail {
 	memo: string | null;
 	status: PostingStatus;
 	archived: boolean;
+	/** 이 공고의 지원 ID. 지원하지 않았으면 null */
+	applicationId: number | null;
 	createdAt: string;
 	updatedAt: string;
 }

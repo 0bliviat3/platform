@@ -21,3 +21,10 @@ export function formatElapsed(from: string, to: string): string {
 	if (hours > 0) return `${hours}시간 ${minutes % 60}분`;
 	return `${minutes}분`;
 }
+
+/** 브라우저 시간대 기준 오늘을 "2026-12-29" 형식으로. (toISOString 은 UTC 라 오전 9시 전에 하루 어긋난다) */
+export function todayIso(today: Date = new Date()): string {
+	const m = String(today.getMonth() + 1).padStart(2, "0");
+	const d = String(today.getDate()).padStart(2, "0");
+	return `${today.getFullYear()}-${m}-${d}`;
+}

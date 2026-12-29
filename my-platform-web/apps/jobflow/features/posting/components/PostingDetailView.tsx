@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { getErrorMessage } from "@wan/api";
 import { Alert, AlertDescription, Button, Card, CardContent, cn } from "@wan/ui";
 import { LoadView } from "@/shared/components/LoadView";
+import { ApplyForm } from "@/features/application/components/ApplyForm";
 import { useArchivePosting, useDeletePosting, usePosting } from "../hooks/usePostingQueries";
 import { formatDeadline } from "../utils/deadline";
 import { EMPLOYMENT_TYPE_LABEL, POSTING_SOURCE_LABEL, POSTING_STATUS_LABEL, type PostingDetail } from "../types";
@@ -33,6 +35,7 @@ function PostingInfo({ detail }: { detail: PostingDetail }) {
 	const archive = useArchivePosting(detail.postingId);
 	const remove = useDeletePosting(detail.postingId);
 	const actionError = archive.error ?? remove.error;
+	const [applying, setApplying] = useState(false);
 
 	const onDelete = () => {
 		if (!window.confirm(`"${detail.companyName}" 공고를 삭제할까요? 기록도 함께 지워집니다.`)) return;
@@ -87,6 +90,21 @@ function PostingInfo({ detail }: { detail: PostingDetail }) {
 						{detail.memo ?? "메모가 없습니다."}
 					</p>
 				</section>
+				<section className="border-t border-line pt-4">
+					<h3 className="mb-2 text-sm font-semibold">지원</h3>
+					{detail.applicationId ? (
+						<Link
+							href={`/applications/${detail.applicationId}`}
+							className="text-sm text-primary hover:underline"
+						>
+							지원 내역 보기
+						</Link>
+					) : applying ? (
+						<ApplyForm postingId={detail.postingId} onDone={() => setApplying(false)} />
+					) : (
+						<Button onClick={() => setApplying(true)}>지원했어요</Button>
+					)}
+				</section>
 				{actionError && (
 					<Alert variant="destructive">
 						<AlertDescription>{getErrorMessage(actionError)}</AlertDescription>
@@ -101,7 +119,17 @@ function PostingInfo({ detail }: { detail: PostingDetail }) {
 							보관
 						</Button>
 					)}
-					<Button variant="destructive" className="ml-auto" disabled={remove.isPending} onClick={onDelete}>
+					<Button
+						variant="destructive"
+						className="ml-auto"
+						disabled={remove.isPending || detail.applicationId !== null}
+						title={
+							detail.applicationId
+								? "지원 내역이 있는 공고는 삭제할 수 없습니다. 보관해 주세요."
+								: undefined
+						}
+						onClick={onDelete}
+					>
 						삭제
 					</Button>
 				</div>
