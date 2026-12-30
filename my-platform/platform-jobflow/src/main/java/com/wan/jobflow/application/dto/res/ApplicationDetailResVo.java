@@ -22,8 +22,8 @@ public record ApplicationDetailResVo(
 	String memo,
 	ApplicationStatus status,
 	List<StageResVo> stages,
-	LocalDateTime createAt,
-	LocalDateTime updateAt
+	LocalDateTime createdAt,
+	LocalDateTime updatedAt
 ) {
 
 	public static ApplicationDetailResVo from(ApplicationRow row, List<StageRow> stages) {
