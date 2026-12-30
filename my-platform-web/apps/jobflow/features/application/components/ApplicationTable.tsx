@@ -1,20 +1,7 @@
 import Link from "next/link";
-import { cn } from "@wan/ui";
 import { formatNextSchedule } from "../utils/schedule";
-import {
-	APPLICATION_STATUS_LABEL,
-	APPLY_CHANNEL_LABEL,
-	STAGE_TYPE_LABEL,
-	type ApplicationListItem,
-	type ApplicationStatus,
-} from "../types";
-
-const STATUS_STYLE: Record<ApplicationStatus, string> = {
-	ACTIVE: "bg-primary/10 text-primary",
-	PASSED: "bg-success-bg text-success",
-	FAILED: "bg-danger-bg text-danger",
-	WITHDRAWN: "bg-page text-ink-muted",
-};
+import { APPLY_CHANNEL_LABEL, STAGE_TYPE_LABEL, type ApplicationListItem } from "../types";
+import { ApplicationStatusBadge } from "./ApplicationStatusBadge";
 
 export function ApplicationTable({ items }: { items: ApplicationListItem[] }) {
 	if (items.length === 0) {
@@ -36,9 +23,7 @@ export function ApplicationTable({ items }: { items: ApplicationListItem[] }) {
 				{items.map((a) => (
 					<tr key={a.applicationId} className="border-b border-line">
 						<td className="px-3 py-3">
-							<span className={cn("rounded px-2 py-0.5 text-sm", STATUS_STYLE[a.status])}>
-								{APPLICATION_STATUS_LABEL[a.status]}
-							</span>
+							<ApplicationStatusBadge status={a.status} />
 						</td>
 						<td className="px-3 py-3">
 							<Link href={`/applications/${a.applicationId}`} className="font-semibold hover:underline">

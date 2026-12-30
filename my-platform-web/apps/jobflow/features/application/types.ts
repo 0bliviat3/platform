@@ -9,11 +9,8 @@ export const APPLY_CHANNEL_LABEL: Record<ApplyChannel, string> = {
 };
 
 /** 지원 등록. (백엔드: ApplicationCreateReqVo) 공고 상세에서는 postingId 만 보내고 newPosting 은 보내지 않는다. */
-export interface ApplicationCreateRequest {
+export interface ApplicationCreateRequest extends ApplicationUpdateRequest {
 	postingId: number;
-	appliedDate: string;
-	channel: ApplyChannel | null;
-	memo: string | null;
 }
 
 /** 등록 결과. (백엔드: ApplicationIdResVo) */
@@ -83,4 +80,74 @@ export interface ApplicationSearch {
 	sort: ApplicationSort;
 	page: number;
 	size: number;
+}
+
+/** 단계 결과. (백엔드: StageResult) WITHDRAWN 은 최종 단계에서만 */
+export type StageResult = "PENDING" | "PASS" | "FAIL" | "WITHDRAWN";
+
+export const STAGE_RESULT_LABEL: Record<StageResult, string> = {
+	PENDING: "대기",
+	PASS: "합격",
+	FAIL: "불합격",
+	WITHDRAWN: "포기",
+};
+
+/** 전형 단계 한 줄. (백엔드: StageResVo) scheduledTime 은 "14:00:00" */
+export interface Stage {
+	stageId: number;
+	stageType: StageType;
+	stageName: string | null;
+	sortOrder: number;
+	scheduledDate: string | null;
+	scheduledTime: string | null;
+	location: string | null;
+	result: StageResult;
+	memo: string | null;
+	createdAt: string;
+	updatedAt: string;
+}
+
+/** 지원 상세. (백엔드: ApplicationDetailResVo) stages 는 sortOrder 순 */
+export interface ApplicationDetail {
+	applicationId: number;
+	postingId: number;
+	companyName: string;
+	jobTitle: string;
+	url: string | null;
+	postingArchived: boolean;
+	appliedDate: string;
+	channel: ApplyChannel | null;
+	memo: string | null;
+	status: ApplicationStatus;
+	stages: Stage[];
+	createdAt: string;
+	updatedAt: string;
+}
+
+/** 지원 수정. (백엔드: ApplicationUpdateReqVo) 세 칸을 모두 보낸다. */
+export interface ApplicationUpdateRequest {
+	appliedDate: string;
+	channel: ApplyChannel | null;
+	memo: string | null;
+}
+
+/** 단계 수정. (백엔드: StageUpdateReqVo) 모든 칸을 보낸다. result 를 비우면 PENDING */
+export interface StageUpdateRequest {
+	stageName: string | null;
+	scheduledDate: string | null;
+	/** "14:00" */
+	scheduledTime: string | null;
+	location: string | null;
+	result: StageResult;
+	memo: string | null;
+}
+
+/** 단계 추가. (백엔드: StageCreateReqVo) */
+export interface StageCreateRequest extends StageUpdateRequest {
+	stageType: StageType;
+}
+
+/** 단계 추가 결과. (백엔드: StageIdResVo) */
+export interface StageIdResult {
+	stageId: number;
 }
