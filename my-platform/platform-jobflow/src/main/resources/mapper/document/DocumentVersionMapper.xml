@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wan.jobflow.document.mapper.DocumentVersionMapper">
+
+	<select id="findByDocumentId" resultType="com.wan.jobflow.document.mapper.VersionListRow">
+		SELECT
+		V.VERSION_ID,
+		V.VERSION_NO,
+		(
+		SELECT COUNT(*)
+		FROM APPLICATION_DOCUMENT AD
+		WHERE AD.VERSION_ID = V.VERSION_ID
+		AND AD.MEMBER_ID = V.MEMBER_ID
+		) AS USED_COUNT,
+		V.CREATED_AT,
+		V.UPDATED_AT
+		FROM DOCUMENT_VERSION V
+		WHERE V.DOCUMENT_ID = #{documentId}
+		AND V.MEMBER_ID = #{memberId}
+		ORDER BY V.VERSION_NO DESC
+	</select>
+
+	<select id="findByNo" resultType="com.wan.jobflow.document.mapper.VersionRow">
+		SELECT
+		VERSION_ID,
+		VERSION_NO,
+		CONTENT,
+		CREATED_AT,
+		UPDATED_AT
+		FROM DOCUMENT_VERSION
+		WHERE DOCUMENT_ID = #{documentId}
+		AND VERSION_NO = #{versionNo}
+		AND MEMBER_ID = #{memberId}
+	</select>
+
+	<select id="nextVersionNo" resultType="int">
+		SELECT COALESCE(MAX(VERSION_NO), 0) + 1
+		FROM DOCUMENT_VERSION
+		WHERE DOCUMENT_ID = #{documentId}
+		AND MEMBER_ID = #{memberId}
+	</select>
+
+	<select id="isUsed" resultType="boolean">
+		SELECT EXISTS (
+		SELECT 1
+		FROM APPLICATION_DOCUMENT
+		WHERE VERSION_ID = #{versionId}
+		AND MEMBER_ID = #{memberId}
+		)
+	</select>
+
+	<select id="findApplications" resultType="com.wan.jobflow.document.mapper.VersionUsageRow">
+		SELECT
+		A.APPLICATION_ID,
+		A.POSTING_ID,
+		P.COMPANY_NAME,
+		P.JOB_TITLE,
+		A.APPLIED_DATE
+		FROM APPLICATION_DOCUMENT AD
+		JOIN APPLICATION A
+		ON A.APPLICATION_ID = AD.APPLICATION_ID
+		AND A.MEMBER_ID = AD.MEMBER_ID
+		JOIN POSTING P
+		ON P.POSTING_ID = A.POSTING_ID
+		AND P.MEMBER_ID = A.MEMBER_ID
+		WHERE AD.VERSION_ID = #{versionId}
+		AND AD.MEMBER_ID = #{memberId}
+		ORDER BY A.APPLIED_DATE DESC, A.APPLICATION_ID DESC
+	</select>
+
+	<insert id="insert" useGeneratedKeys="true" keyProperty="versionId">
+		INSERT INTO DOCUMENT_VERSION (
+		MEMBER_ID,
+		DOCUMENT_ID,
+		VERSION_NO,
+		CONTENT
+		) VALUES (
+		#{memberId},
+		#{documentId},
+		#{versionNo},
+		#{content}
+		)
+	</insert>
+
+	<update id="updateContent">
+		UPDATE DOCUMENT_VERSION
+		SET CONTENT = #{content}
+		WHERE DOCUMENT_ID = #{documentId}
+		AND VERSION_NO = #{versionNo}
+		AND MEMBER_ID = #{memberId}
+	</update>
+
+	<delete id="deleteByDocumentId">
+		DELETE FROM DOCUMENT_VERSION
+		WHERE DOCUMENT_ID = #{documentId}
+		AND MEMBER_ID = #{memberId}
+	</delete>
+
+</mapper>
