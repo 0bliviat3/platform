@@ -13,13 +13,19 @@ export function Pager({
 	if (lastPage <= 1) return null;
 	return (
 		<nav aria-label="페이지" className="flex items-center justify-center gap-3">
-			<Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+			<Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>
 				이전
 			</Button>
 			<span className="text-sm">
 				{page} / {lastPage}
 			</span>
-			<Button variant="outline" size="sm" disabled={page >= lastPage} onClick={() => onChange(page + 1)}>
+			<Button
+				type="button"
+				variant="outline"
+				size="sm"
+				disabled={page >= lastPage}
+				onClick={() => onChange(page + 1)}
+			>
 				다음
 			</Button>
 		</nav>

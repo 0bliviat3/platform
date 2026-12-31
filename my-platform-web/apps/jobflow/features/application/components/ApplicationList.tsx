@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type SubmitEvent } from "react";
+import Link from "next/link";
 import { Button, Input, cn } from "@wan/ui";
 import { LoadView } from "@/shared/components/LoadView";
 import { Pager, lastPageOf } from "@/shared/components/Pager";
@@ -57,6 +58,9 @@ export function ApplicationList() {
 					<option value="LATEST">최근 지원순</option>
 					<option value="NEXT_SCHEDULE">다음 일정순</option>
 				</select>
+				<Button asChild>
+					<Link href="/applications/new">지원 등록</Link>
+				</Button>
 			</div>
 			<ApplicationStatusTabs
 				value={search.status}

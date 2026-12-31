@@ -8,10 +8,12 @@ export const APPLY_CHANNEL_LABEL: Record<ApplyChannel, string> = {
 	ETC: "기타",
 };
 
-/** 지원 등록. (백엔드: ApplicationCreateReqVo) 공고 상세에서는 postingId 만 보내고 newPosting 은 보내지 않는다. */
-export interface ApplicationCreateRequest extends ApplicationUpdateRequest {
-	postingId: number;
-}
+/**
+ * 지원 등록. (백엔드: ApplicationCreateReqVo)
+ * postingId 와 newPosting 중 하나만 보낸다. 둘 다 보내거나 둘 다 없으면 서버가 400 을 돌려준다.
+ */
+export type ApplicationCreateRequest = ApplicationUpdateRequest &
+	({ postingId: number; newPosting?: never } | { postingId?: never; newPosting: NewPostingRequest });
 
 /** 등록 결과. (백엔드: ApplicationIdResVo) */
 export interface ApplicationIdResult {
@@ -45,6 +47,12 @@ export const STAGE_TYPE_LABEL: Record<StageType, string> = {
 	FINAL: "최종",
 	ETC: "기타",
 };
+
+/** 공고 없이 지원할 때 함께 만들 공고. (백엔드: NewPostingReqVo) */
+export interface NewPostingRequest {
+	companyName: string;
+	jobTitle: string;
+}
 
 /** 목록 한 줄. (백엔드: ApplicationListItemResVo) */
 export interface ApplicationListItem {

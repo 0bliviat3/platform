@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type SubmitEvent } from "react";
+import { useId, useState, type ReactNode, type SubmitEvent } from "react";
 import { getErrorMessage } from "@wan/api";
 import { Alert, AlertDescription, Button, Label, TextField } from "@wan/ui";
 import { todayIso } from "@/shared/format/datetime";
@@ -18,10 +18,20 @@ interface ApplicationFormProps {
 	error: Error | null;
 	onSubmit: (request: ApplicationUpdateRequest) => void;
 	onCancel: () => void;
+	/** 지원일 위에 넣을 칸. S21 의 공고 고르기 */
+	children?: ReactNode;
 }
 
-/** 지원일, 지원 경로, 메모 입력. [지원했어요](S12)와 지원 수정(S22)이 같이 쓴다. */
-export function ApplicationForm({ initial, submitLabel, pending, error, onSubmit, onCancel }: ApplicationFormProps) {
+/** 지원일, 지원 경로, 메모 입력. [지원했어요](S12), 지원 수정(S22), 지원 등록(S21)이 같이 쓴다. */
+export function ApplicationForm({
+	initial,
+	submitLabel,
+	pending,
+	error,
+	onSubmit,
+	onCancel,
+	children,
+}: ApplicationFormProps) {
 	const [appliedDate, setAppliedDate] = useState(initial.appliedDate);
 	// "" 은 "선택 안 함". 보낼 때 null 로 바꾼다.
 	const [channel, setChannel] = useState<ApplyChannel | "">(initial.channel ?? "");
@@ -36,6 +46,7 @@ export function ApplicationForm({ initial, submitLabel, pending, error, onSubmit
 
 	return (
 		<form onSubmit={submit} className="space-y-3 rounded-md border border-line p-4">
+			{children}
 			<TextField
 				label="지원일"
 				type="date"
